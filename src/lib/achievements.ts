@@ -100,6 +100,9 @@ const WORLD_CUP_DATE_RANGES: Array<{ start: string; end: string }> = [
   { start: "2026-06-11", end: "2026-07-19" },
 ];
 
+// Jackie Lee's birthday party: one night only (adjusted roll date, so after-midnight rolls count).
+const JACKIE_LEE_BIRTHDAY_DATE = "2026-11-30";
+
 const PUNCH_CARD_EMOJI = "👊";
 const MS_PER_DAY = 86_400_000;
 
@@ -640,6 +643,8 @@ export async function evaluateAchievements(
     if (WORLD_CUP_DATE_RANGES.some(({ start, end }) => roll.roll_date >= start && roll.roll_date <= end)) {
       queueCompletion(A.WORLD_CUP);
     }
+
+    if (roll.roll_date === JACKIE_LEE_BIRTHDAY_DATE) queueCompletion(A.JACKIE_LEE_BIRTHDAY);
   }
 
   // ── Batched writes ────────────────────────────────────────────────────

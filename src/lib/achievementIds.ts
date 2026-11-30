@@ -88,6 +88,7 @@ export const ACHIEVEMENT_IDS = {
   EASTER: "easter",
   THANKSGIVING: "thanksgiving",
   WORLD_CUP: "world_cup",
+  JACKIE_LEE_BIRTHDAY: "jackie_lee_birthday",
 } as const;
 
 export type AchievementId = (typeof ACHIEVEMENT_IDS)[keyof typeof ACHIEVEMENT_IDS];
