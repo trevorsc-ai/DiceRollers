@@ -4,7 +4,6 @@ import { useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
-  useQuery,
   useQueryClient,
   type InfiniteData,
 } from "@tanstack/react-query";
@@ -18,6 +17,7 @@ import { RollCard } from "@/components/roll/RollCard";
 import { WrappedBanner } from "@/components/WrappedBanner";
 import AchievementTrackerView from "./AchievementTrackerView";
 import { fetchFeedPage, type FeedRoll, type RollsPage } from "@/lib/queries/rolls";
+import { useCurrentUserId } from "@/components/layout/CurrentUser";
 
 export default function FeedPage() {
   const supabase = createClient();
@@ -27,15 +27,7 @@ export default function FeedPage() {
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
   const [tab, setTab] = useState<"feed" | "tracker">("feed");
 
-  const { data: myUserId = null, isLoading: authLoading } = useQuery({
-    queryKey: ["currentUser"],
-    staleTime: Infinity,
-    queryFn: async (): Promise<string | null> => {
-      const { data, error } = await supabase.auth.getUser();
-      if (error) throw error;
-      return data.user?.id ?? null;
-    },
-  });
+  const myUserId = useCurrentUserId();
 
   // Include myUserId in the key so the `likedByMe` flag rebuilds per signed-in
   // user (and so the cache doesn't bleed between sessions).
@@ -44,19 +36,22 @@ export default function FeedPage() {
   const {
     data,
     isLoading,
+    isError,
+    refetch,
     isFetchingNextPage: loadingMore,
     hasNextPage,
     fetchNextPage,
   } = useInfiniteQuery({
     queryKey: feedQueryKey,
-    enabled: !authLoading,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => fetchFeedPage(supabase, myUserId, pageParam),
     getNextPageParam: (lastPage) => lastPage.nextCursor,
-    staleTime: 10_000,
+    // A bar-night tab switch was refetching the whole feed (plus likes,
+    // achievements, and twins) every 10s. A minute is enough.
+    staleTime: 60_000,
   });
 
-  const loading = authLoading || isLoading;
+  const loading = isLoading;
 
   const rolls: FeedRoll[] = data?.pages.flatMap((p) => p.items) ?? [];
 
@@ -68,11 +63,10 @@ export default function FeedPage() {
   const toggleLike = useMutation<void, Error, ToggleLikeVars, { previous: InfiniteData<RollsPage<FeedRoll>> | undefined }>({
     mutationFn: async ({ rollId, likedByMe }) => {
       if (!myUserId) throw new Error("Not signed in");
-      if (likedByMe) {
-        await supabase.from("roll_likes").delete().eq("roll_id", rollId).eq("user_id", myUserId);
-      } else {
-        await supabase.from("roll_likes").insert({ roll_id: rollId, user_id: myUserId });
-      }
+      const result = likedByMe
+        ? await supabase.from("roll_likes").delete().eq("roll_id", rollId).eq("user_id", myUserId)
+        : await supabase.from("roll_likes").insert({ roll_id: rollId, user_id: myUserId });
+      if (result.error) throw result.error;
     },
     // Optimistically flip the like in the cache; rolled back automatically on
     // error via the previous snapshot we return from onMutate.
@@ -148,11 +142,21 @@ export default function FeedPage() {
           </div>
           {loading ? (
             <div className="text-center text-text-secondary py-12">Loading...</div>
+          ) : isError && rolls.length === 0 ? (
+            <div className="text-center py-12 text-text-secondary">
+              <p>Couldn&apos;t load the feed.</p>
+              <button
+                type="button"
+                onClick={() => refetch()}
+                className="mt-3 font-display text-[11px] tracking-[0.16em] text-neon-pink"
+              >
+                TRY AGAIN
+              </button>
+            </div>
           ) : rolls.length === 0 ? (
             <div className="text-center py-12 text-text-secondary">
               <p className="text-5xl mb-4">🎲</p>
-              <p>No public rolls yet.</p>
-              <p className="text-sm mt-2">Make your profile public in Settings to appear here!</p>
+              <p>No rolls yet.</p>
             </div>
           ) : (
             <div className="flex flex-col gap-3">

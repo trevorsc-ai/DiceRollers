@@ -19,7 +19,7 @@ export async function loadAchievementsForRolls(
 ): Promise<Record<number, EarnedAchievement[]>> {
   if (rollIds.length === 0) return {};
 
-  const [{ data: userAchievements }, { data: punchCardCompletions }] = await Promise.all([
+  const [achievementsRes, punchRes] = await Promise.all([
     supabase
       .from("user_achievements")
       .select("earned_on_roll_id, achievements(id, name, emoji, category_emoji, category_name)")
@@ -30,6 +30,16 @@ export async function loadAchievementsForRolls(
       .select("earned_on_roll_id, completion_number")
       .in("earned_on_roll_id", rollIds),
   ]);
+
+  if (achievementsRes.error || punchRes.error) {
+    console.error("[loadAchievementsForRolls] failed", {
+      achievements: achievementsRes.error,
+      punch: punchRes.error,
+    });
+  }
+
+  const userAchievements = achievementsRes.data;
+  const punchCardCompletions = punchRes.data;
 
   const byRoll: Record<number, EarnedAchievement[]> = {};
 
@@ -78,10 +88,13 @@ export async function loadTwinsForRolls(
   rollIds: number[]
 ): Promise<Record<number, string[]>> {
   if (rollIds.length === 0) return {};
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("rolls_with_twins")
     .select("id, twin_partners")
     .in("id", rollIds);
+  if (error) {
+    console.error("[loadTwinsForRolls] failed", error);
+  }
 
   const byRoll: Record<number, string[]> = {};
   for (const row of (data ?? []) as Array<{ id: number; twin_partners: string[] | null }>) {

@@ -39,7 +39,7 @@ export default function AchievementsView({ userId }: { userId: string }) {
     }
   }, []);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch } = useQuery({
     queryKey: achievementsPageQueryKey(userId),
     // Catalog + progress change rarely during a session — extend stale window.
     staleTime: 2 * 60_000,
@@ -82,10 +82,25 @@ export default function AchievementsView({ userId }: { userId: string }) {
       .sort((a, b) => a.sort_order - b.sort_order),
   })).filter((g) => g.items.length > 0);
 
-  if (isLoading || !data) {
+  if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <p className="text-text-secondary">Loading...</p>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center text-text-secondary">
+        <p>Couldn&apos;t load achievements.</p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="mt-3 font-display text-[11px] tracking-[0.16em] text-neon-pink"
+        >
+          TRY AGAIN
+        </button>
       </div>
     );
   }

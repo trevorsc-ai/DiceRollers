@@ -83,7 +83,11 @@ export async function fetchFeedPage(
     .limit(PAGE_SIZE);
   if (cursor) query = query.lt("roll_time", cursor);
 
-  const { data } = await query;
+  const { data, error } = await query;
+  if (error) {
+    console.error("[fetchFeedPage] failed to load feed", { cursor, error });
+    throw error;
+  }
   const rows = ((data ?? []) as unknown) as RawFeedRow[];
   if (rows.length === 0) return { items: [], nextCursor: null };
 
@@ -128,12 +132,16 @@ export async function fetchUnseenLikesCount(
   userId: string,
   sinceIso: string
 ): Promise<number> {
-  const { count } = await supabase
+  const { count, error } = await supabase
     .from("roll_likes")
     .select("id, rolls!inner(user_id)", { count: "exact", head: true })
     .eq("rolls.user_id", userId)
     .neq("user_id", userId)
     .gt("created_at", sinceIso);
+  if (error) {
+    console.error("[fetchUnseenLikesCount] failed", { userId, error });
+    throw error;
+  }
   return count ?? 0;
 }
 
@@ -205,7 +213,11 @@ export async function fetchHistoryPage(
   if (filters.dateTo) query = query.lte("roll_date", filters.dateTo);
   if (q) query = query.or(`red_drink_name.ilike.%${q}%,white_drink_name.ilike.%${q}%`);
 
-  const { data } = await query;
+  const { data, error } = await query;
+  if (error) {
+    console.error("[fetchHistoryPage] failed to load history", { userId, cursor, error });
+    throw error;
+  }
   const rows = ((data ?? []) as unknown) as RawHistoryRow[];
   if (rows.length === 0) return { items: [], nextCursor: null };
 
