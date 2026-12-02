@@ -45,8 +45,11 @@ export async function fetchPersonalStats(
   userId: string
 ): Promise<StatsShape | null> {
   const { data, error } = await supabase.rpc("get_personal_stats", { target_user_id: userId });
-  if (error || !data) return null;
-  return data as StatsShape;
+  if (error) {
+    console.error("[fetchPersonalStats] get_personal_stats failed", { userId, error });
+    throw error;
+  }
+  return (data ?? null) as StatsShape | null;
 }
 
 export async function fetchGlobalStatsPage(
@@ -55,18 +58,23 @@ export async function fetchGlobalStatsPage(
 ): Promise<GlobalStatsPageData> {
   // Wrap each RPC so one failure doesn't blank the whole page. The consumers
   // below already null-check stats/club/podium independently.
-  const safe = async <T,>(p: PromiseLike<{ data: T | null; error: unknown }>) => {
+  const safe = async <T,>(label: string, p: PromiseLike<{ data: T | null; error: unknown }>) => {
     try {
-      return await p;
-    } catch {
-      return { data: null, error: null };
+      const result = await p;
+      if (result.error) {
+        console.error(`[fetchGlobalStatsPage] ${label} failed`, result.error);
+      }
+      return result;
+    } catch (err) {
+      console.error(`[fetchGlobalStatsPage] ${label} threw`, err);
+      return { data: null, error: err };
     }
   };
 
   const [{ data, error }, { data: clubData }, { data: podiumRaw }] = await Promise.all([
-    safe(supabase.rpc("get_global_stats")),
-    safe(supabase.rpc("get_punch_card_club")),
-    safe(supabase.rpc("get_podium_leaderboard")),
+    safe("get_global_stats", supabase.rpc("get_global_stats")),
+    safe("get_punch_card_club", supabase.rpc("get_punch_card_club")),
+    safe("get_podium_leaderboard", supabase.rpc("get_podium_leaderboard")),
   ]);
 
   const stats = !error && data ? (data as StatsShape) : null;

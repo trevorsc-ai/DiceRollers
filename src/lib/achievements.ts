@@ -2,7 +2,7 @@ import { SupabaseClient } from "@supabase/supabase-js";
 import { getNYHour } from "./dateUtils";
 import { twinEventKey, type TwinsiesEvent } from "./twinsies";
 import { ACHIEVEMENT_IDS, DOW_ACHIEVEMENTS, type AchievementId } from "./achievementIds";
-import { isMalort, WHITE_MALORT_FILTER } from "./drinks";
+import { isMalort } from "./drinks";
 
 const A = ACHIEVEMENT_IDS;
 
@@ -75,6 +75,12 @@ interface TonightRoll {
   roll_time: string;
 }
 
+interface EvalRoll extends TonightRoll {
+  id: number;
+  roll_date: string;
+  is_daily_double: boolean | null;
+}
+
 interface ExistingRow {
   achievement_id: string;
   progress: number;
@@ -113,13 +119,12 @@ const MS_PER_DAY = 86_400_000;
  * achievements newly earned by this roll.
  *
  * Performance notes:
- * - All "tonight's rolls" data is fetched in ONE query and reused across
- *   the dozen achievements that need it.
- * - "Recent dates" and "last hour" queries are also fetched once each.
+ * - The caller's rolls are fetched once and every count (tonight, last hour,
+ *   streaks, punch card, doubles, combos) is derived in memory.
  * - Completion writes are batched into a single upsert at the end where
  *   possible. Achievements with side tables (Punch Card, Twinsies) keep
  *   their dedicated writes since their schema differs.
- * - `fetchAchievementInfo` batches into a single `IN (...)` query.
+ * - Newly-earned metadata is one `IN (...)` query, not one query per id.
  */
 export async function evaluateAchievements(
   adminSupabase: SupabaseClient,
@@ -128,69 +133,60 @@ export async function evaluateAchievements(
   rollId: number
 ): Promise<AchievementInfo[]> {
   // ── Bulk fetch ────────────────────────────────────────────────────────
-  // Five focused queries cover everything the rest of the function needs.
-  // Previously this was ~20 separate queries spread across each achievement.
+  // Two queries cover everything the rest of the function needs. Roll-level
+  // achievements are derived in memory so a save does not fan out into a
+  // dozen sequential reads while the API request is still open.
 
-  const oneHourAgoIso = new Date(new Date(roll.roll_time).getTime() - 60 * 60 * 1000).toISOString();
-
-  const [
-    { data: existingRaw },
-    { data: tonightRollsRaw },
-    { data: recentDatesRaw },
-    { data: lastHourRaw },
-    { count: totalRollsCount },
-    { count: dailyDoubleTakenCount },
-    { count: doublesNotDDCount },
-    { count: malortAllTimeCount },
-  ] = await Promise.all([
+  const [existingResult, rollsResult] = await Promise.all([
     adminSupabase
       .from("user_achievements")
       .select("achievement_id, progress, progress_detail, completed_at, times_completed, cycle_started_at")
       .eq("user_id", userId),
     adminSupabase
       .from("rolls")
-      .select("red_die_number, white_die_number, red_drink_name, white_drink_name, is_doubles, roll_time")
+      .select("id, roll_date, roll_time, red_die_number, white_die_number, red_drink_name, white_drink_name, is_doubles, is_daily_double")
       .eq("user_id", userId)
-      .eq("roll_date", roll.roll_date),
-    adminSupabase
-      .from("rolls")
-      .select("roll_date")
-      .eq("user_id", userId)
-      .order("roll_date", { ascending: false })
-      .limit(50),
-    adminSupabase
-      .from("rolls")
-      .select("id", { count: "exact", head: false })
-      .eq("user_id", userId)
-      .gte("roll_time", oneHourAgoIso)
-      .lte("roll_time", roll.roll_time),
-    adminSupabase
-      .from("rolls")
-      .select("*", { count: "exact", head: true })
-      .eq("user_id", userId),
-    adminSupabase
-      .from("rolls")
-      .select("*", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("is_daily_double", true),
-    adminSupabase
-      .from("rolls")
-      .select("*", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("is_doubles", true)
-      .eq("is_daily_double", false),
-    adminSupabase
-      .from("rolls")
-      .select("*", { count: "exact", head: true })
-      .eq("user_id", userId)
-      // Malort is matched by drink name, not die number (special menus move it).
-      .or(WHITE_MALORT_FILTER),
+      .order("roll_time", { ascending: true })
+      .limit(10000),
   ]);
 
-  const existing: ExistingRow[] = (existingRaw as ExistingRow[]) ?? [];
-  const tonightRolls: TonightRoll[] = (tonightRollsRaw as TonightRoll[]) ?? [];
-  const recentDates = ((recentDatesRaw ?? []) as { roll_date: string }[]).map((r) => r.roll_date);
-  const lastHourCount = (lastHourRaw ?? []).length;
+  if (existingResult.error) {
+    console.error("[evaluateAchievements] failed to load user_achievements", {
+      userId,
+      rollId,
+      error: existingResult.error,
+    });
+  }
+  if (rollsResult.error) {
+    console.error("[evaluateAchievements] failed to load rolls", {
+      userId,
+      rollId,
+      error: rollsResult.error,
+    });
+  }
+  // A partial history would rewrite counters (punch card, doubles, combos) down
+  // to zero. Skip writes on a failed read; the roll row itself is already saved.
+  if (existingResult.error || rollsResult.error) return [];
+
+  const existing: ExistingRow[] = (existingResult.data as ExistingRow[]) ?? [];
+  const userRolls: EvalRoll[] = (rollsResult.data as EvalRoll[]) ?? [];
+  const tonightRolls: TonightRoll[] = userRolls.filter((r) => r.roll_date === roll.roll_date);
+  // Distinct dates are taken from the full history. The old "latest 50 rows"
+  // window collapsed to a single date once someone rolled 50 times in a night,
+  // which hid a real Bender / My New Home streak.
+  const recentDates = userRolls.map((r) => r.roll_date);
+
+  const rollMs = new Date(roll.roll_time).getTime();
+  const oneHourAgoMs = rollMs - 60 * 60 * 1000;
+  const lastHourCount = userRolls.filter((r) => {
+    const t = new Date(r.roll_time).getTime();
+    return t >= oneHourAgoMs && t <= rollMs;
+  }).length;
+
+  const totalRollsCount = userRolls.length;
+  const dailyDoubleTakenCount = userRolls.filter((r) => r.is_daily_double).length;
+  const doublesNotDDCount = userRolls.filter((r) => r.is_doubles && r.is_daily_double === false).length;
+  const malortAllTimeCount = userRolls.filter((r) => isMalort(r.white_drink_name)).length;
 
   const completed = new Set(
     existing.filter((ua) => ua.completed_at !== null).map((ua) => ua.achievement_id)
@@ -279,15 +275,10 @@ export async function evaluateAchievements(
     const timesCompleted: number = punchRow?.times_completed ?? 0;
     const cycleStartedAt: string | null = punchRow?.cycle_started_at ?? null;
 
-    let punchQuery = adminSupabase
-      .from("rolls")
-      .select("red_die_number, white_die_number")
-      .eq("user_id", userId);
-    if (cycleStartedAt) {
-      punchQuery = punchQuery.gt("roll_time", cycleStartedAt);
-    }
-    const { data: punchRolls } = await punchQuery;
-    const punchRollsArr = punchRolls ?? [];
+    const cycleStartMs = cycleStartedAt ? new Date(cycleStartedAt).getTime() : null;
+    const punchRollsArr = userRolls.filter((r) =>
+      cycleStartMs === null ? true : new Date(r.roll_time).getTime() > cycleStartMs
+    );
 
     const redHit = new Set(punchRollsArr.map((r) => r.red_die_number));
     const whiteHit = new Set(punchRollsArr.map((r) => r.white_die_number));
@@ -346,12 +337,9 @@ export async function evaluateAchievements(
 
   // Double Trouble: All 8 unique doubles
   if (!completed.has(A.DOUBLE_TROUBLE)) {
-    const { data: doubleRolls } = await adminSupabase
-      .from("rolls")
-      .select("red_die_number")
-      .eq("user_id", userId)
-      .eq("is_doubles", true);
-    const uniqueDoubles = new Set((doubleRolls ?? []).map((r) => r.red_die_number));
+    const uniqueDoubles = new Set(
+      userRolls.filter((r) => r.is_doubles).map((r) => r.red_die_number)
+    );
     queueCounter(A.DOUBLE_TROUBLE, uniqueDoubles.size, 8, {
       numbers: Array.from(uniqueDoubles).sort((a, b) => a - b),
     });
@@ -359,12 +347,8 @@ export async function evaluateAchievements(
 
   // Around the World: All 64 unique combos
   if (!completed.has(A.AROUND_THE_WORLD)) {
-    const { data: comboRolls } = await adminSupabase
-      .from("rolls")
-      .select("red_die_number, white_die_number")
-      .eq("user_id", userId);
     const uniqueCombos = new Set(
-      (comboRolls ?? []).map((r) => `${r.red_die_number}-${r.white_die_number}`)
+      userRolls.map((r) => `${r.red_die_number}-${r.white_die_number}`)
     );
     queueCounter(A.AROUND_THE_WORLD, uniqueCombos.size, 64, {
       combos: Array.from(uniqueCombos),
@@ -502,12 +486,9 @@ export async function evaluateAchievements(
 
   // Shot Roulette: 3+ distinct white_drink_name values from rolls where white die = 7.
   if (roll.white_die_number === 7 && !completed.has(A.SHOT_ROULETTE)) {
-    const { data: sevens } = await adminSupabase
-      .from("rolls")
-      .select("white_drink_name")
-      .eq("user_id", userId)
-      .eq("white_die_number", 7);
-    const distinctShots = new Set((sevens ?? []).map((r) => r.white_drink_name));
+    const distinctShots = new Set(
+      userRolls.filter((r) => r.white_die_number === 7).map((r) => r.white_drink_name)
+    );
     if (distinctShots.size >= 3) queueCompletion(A.SHOT_ROULETTE);
   }
 

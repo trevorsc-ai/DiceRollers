@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import BottomNav from "@/components/layout/BottomNav";
+import { CurrentUserProvider } from "@/components/layout/CurrentUser";
 import TwinsiesReconciler from "@/components/TwinsiesReconciler";
 import WrappedPopup from "@/components/WrappedPopup";
 
@@ -23,13 +24,15 @@ export default async function AppLayout({
   if (!profile?.oath_accepted_at) redirect("/oath");
 
   return (
-    <div className="scanlines flex flex-col min-h-screen bg-background">
-      <main className="flex-1 pb-safe overflow-y-auto">
-        {children}
-      </main>
-      <BottomNav />
-      <TwinsiesReconciler />
-      <WrappedPopup userId={user.id} />
-    </div>
+    <CurrentUserProvider userId={user.id}>
+      <div className="scanlines flex flex-col min-h-screen bg-background">
+        <main className="flex-1 pb-safe overflow-y-auto">
+          {children}
+        </main>
+        <BottomNav userId={user.id} />
+        <TwinsiesReconciler />
+        <WrappedPopup userId={user.id} />
+      </div>
+    </CurrentUserProvider>
   );
 }

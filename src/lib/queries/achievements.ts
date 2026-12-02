@@ -64,12 +64,7 @@ export async function fetchAchievementsPage(
   supabase: SupabaseClient,
   userId: string
 ): Promise<AchievementsPageData> {
-  const [
-    { data: allAchievements },
-    { data: userProgress },
-    { data: rarityData },
-    { data: punchHistory },
-  ] = await Promise.all([
+  const [achievementsRes, progressRes, rarityRes, punchRes] = await Promise.all([
     supabase.from("achievements").select("*").order("sort_order"),
     supabase
       .from("user_achievements")
@@ -82,6 +77,22 @@ export async function fetchAchievementsPage(
       .eq("user_id", userId)
       .order("completion_number", { ascending: false }),
   ]);
+
+  if (achievementsRes.error || progressRes.error || rarityRes.error || punchRes.error) {
+    console.error("[fetchAchievementsPage] failed to load achievements", {
+      userId,
+      achievements: achievementsRes.error,
+      progress: progressRes.error,
+      rarity: rarityRes.error,
+      punch: punchRes.error,
+    });
+    throw achievementsRes.error ?? progressRes.error ?? rarityRes.error ?? punchRes.error;
+  }
+
+  const allAchievements = achievementsRes.data;
+  const userProgress = progressRes.data;
+  const rarityData = rarityRes.data;
+  const punchHistory = punchRes.data;
 
   if (!allAchievements) return { achievements: [], rarityByAchievement: {} };
 

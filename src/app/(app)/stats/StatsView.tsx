@@ -75,6 +75,11 @@ export default function StatsView({ userId }: { userId: string }) {
 
   const stats = mode === "personal" ? personal.data ?? null : global.data?.stats ?? null;
   const loading = mode === "personal" ? personal.isLoading : global.isLoading;
+  const failed = mode === "personal" ? personal.isError : global.isError;
+  const retry = () => {
+    if (mode === "personal") personal.refetch();
+    else global.refetch();
+  };
 
   const totalRolls = stats?.total_rolls ?? 0;
   const totalDoubles = stats?.total_doubles ?? 0;
@@ -141,6 +146,17 @@ export default function StatsView({ userId }: { userId: string }) {
         {loading ? (
           <div className="flex items-center justify-center py-20">
             <p className="text-text-secondary">Loading stats...</p>
+          </div>
+        ) : failed && !stats ? (
+          <div className="text-center text-text-secondary py-20">
+            <p>Couldn&apos;t load stats.</p>
+            <button
+              type="button"
+              onClick={retry}
+              className="mt-3 font-display text-[11px] tracking-[0.16em] text-neon-pink"
+            >
+              TRY AGAIN
+            </button>
           </div>
         ) : (
           <>
