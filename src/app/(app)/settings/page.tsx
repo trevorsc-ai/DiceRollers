@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
+import { useCurrentUserId } from "@/components/layout/CurrentUser";
 import { LogOut, Shield } from "lucide-react";
 import Link from "next/link";
 
@@ -18,16 +19,17 @@ export default function SettingsPage() {
   const supabase = createClient();
   const router = useRouter();
   const queryClient = useQueryClient();
+  // From the server layout; skips a network auth.getUser() before the read.
+  const myUserId = useCurrentUserId();
 
   const { data: profile } = useQuery({
     queryKey: SETTINGS_PROFILE_KEY,
     queryFn: async (): Promise<Profile | null> => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return null;
+      if (!myUserId) return null;
       const { data } = await supabase
         .from("profiles")
         .select("username, is_admin")
-        .eq("id", user.id)
+        .eq("id", myUserId)
         .single();
       return (data as Profile) ?? null;
     },

@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
+import { useCurrentUserId } from "@/components/layout/CurrentUser";
+import { fetchFullLeaderboard, fullLeaderboardQueryKey } from "@/lib/queries/stats";
 import UserProfileModal from "@/components/UserProfileModal";
 import { type PodiumAchievement, type PodiumRoller } from "@/components/PodiumLeaderboard";
 import { ChevronLeft, Trophy } from "lucide-react";
@@ -214,33 +217,22 @@ export default function FullLeaderboardPage() {
   const supabase = createClient();
   const router   = useRouter();
 
-  const [achievements, setAchievements] = useState<PodiumAchievement[]>([]);
-  const [rollers, setRollers]           = useState<RollerRow[]>([]);
-  const [loading, setLoading]           = useState(true);
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
+  const myUserId = useCurrentUserId();
 
-  useEffect(() => {
-    async function load() {
-      const { data: { user } } = await supabase.auth.getUser();
-      const { data } = await supabase.rpc("get_full_leaderboard");
-      if (data) {
-        const raw = data as {
-          achievements: PodiumAchievement[];
-          rollers: (PodiumRoller & { user_id: string })[];
-        };
-        setAchievements(raw.achievements);
-        setRollers(
-          raw.rollers.map((r, i) => ({
-            ...r,
-            rank: i + 1,
-            you: r.user_id === user?.id,
-          }))
-        );
-      }
-      setLoading(false);
-    }
-    load();
-  }, [supabase]);
+  // Was a useEffect that waited on a network auth.getUser() before even
+  // starting the RPC. The user id now comes from the server layout, and the
+  // result is cached so reopening the leaderboard is instant.
+  const { data, isLoading: loading } = useQuery({
+    queryKey: fullLeaderboardQueryKey,
+    queryFn: () => fetchFullLeaderboard(supabase),
+  });
+  const achievements: PodiumAchievement[] = data?.achievements ?? [];
+  const rollers: RollerRow[] = (data?.rollers ?? []).map((r, i) => ({
+    ...r,
+    rank: i + 1,
+    you: r.user_id === myUserId,
+  }));
 
   return (
     <div className="min-h-screen bg-background">

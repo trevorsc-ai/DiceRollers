@@ -1,6 +1,6 @@
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUserId } from "@/lib/supabase/server";
 import { createQueryClient } from "@/lib/queryClient";
 import { achievementsPageQueryKey, fetchAchievementsPage } from "@/lib/queries/achievements";
 import AchievementsView from "./AchievementsView";
@@ -13,18 +13,18 @@ import AchievementsView from "./AchievementsView";
  */
 export default async function AchievementsPage() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const userId = await getUserId();
+  if (!userId) redirect("/login");
 
   const queryClient = createQueryClient();
   await queryClient.prefetchQuery({
-    queryKey: achievementsPageQueryKey(user.id),
-    queryFn: () => fetchAchievementsPage(supabase, user.id),
+    queryKey: achievementsPageQueryKey(userId),
+    queryFn: () => fetchAchievementsPage(supabase, userId),
   });
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <AchievementsView userId={user.id} />
+      <AchievementsView userId={userId} />
     </HydrationBoundary>
   );
 }

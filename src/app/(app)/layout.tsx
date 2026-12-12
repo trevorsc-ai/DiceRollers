@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUserId } from "@/lib/supabase/server";
 import BottomNav from "@/components/layout/BottomNav";
 import { CurrentUserProvider } from "@/components/layout/CurrentUser";
 import TwinsiesReconciler from "@/components/TwinsiesReconciler";
@@ -11,27 +11,27 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const userId = await getUserId();
 
-  if (!user) redirect("/login");
+  if (!userId) redirect("/login");
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("oath_accepted_at")
-    .eq("id", user.id)
+    .eq("id", userId)
     .single();
 
   if (!profile?.oath_accepted_at) redirect("/oath");
 
   return (
-    <CurrentUserProvider userId={user.id}>
+    <CurrentUserProvider userId={userId}>
       <div className="scanlines flex flex-col min-h-screen bg-background">
         <main className="flex-1 pb-safe overflow-y-auto">
           {children}
         </main>
-        <BottomNav userId={user.id} />
+        <BottomNav userId={userId} />
         <TwinsiesReconciler />
-        <WrappedPopup userId={user.id} />
+        <WrappedPopup userId={userId} />
       </div>
     </CurrentUserProvider>
   );

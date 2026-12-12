@@ -60,7 +60,45 @@ export const achievementsPageQueryKey = (userId: string) =>
  * Returns a plain object (no Maps) so the result can be safely dehydrated
  * for server-to-client hydration.
  */
+// Set once this runtime learns migration 081 is missing, so it stops paying an
+// extra round trip per load before falling back.
+let achievementsPageRpcMissing = false;
+
 export async function fetchAchievementsPage(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<AchievementsPageData> {
+  if (achievementsPageRpcMissing) return fetchAchievementsPageSeparately(supabase, userId);
+  // One round trip (migration 081). Each of the four reads below costs ~1-5 ms
+  // in Postgres but 0.5-3 s at the API gateway when they arrive together, so
+  // the single RPC is the fast path.
+  const { data: bundle, error: bundleError } = await supabase.rpc("get_achievements_page", {
+    p_user: userId,
+  });
+  if (!bundleError && bundle) {
+    const b = bundle as {
+      achievements: AchievementRow[];
+      progress: UserAchievementRow[];
+      rarity: { achievement_id: string; unlock_count: number | string }[];
+      punch: { completion_number: number; rolls_to_complete: number | null }[];
+    };
+    return buildAchievementsPage(b.achievements, b.progress, b.rarity, b.punch);
+  }
+  // PGRST202 = function not in the schema cache yet (migration 081 not
+  // applied). Anything else is a real failure worth logging, but the page can
+  // still load from the separate reads.
+  if (bundleError?.code === "PGRST202") {
+    achievementsPageRpcMissing = true;
+  } else if (bundleError) {
+    console.error("[fetchAchievementsPage] get_achievements_page failed, using separate reads", {
+      userId,
+      error: bundleError,
+    });
+  }
+  return fetchAchievementsPageSeparately(supabase, userId);
+}
+
+async function fetchAchievementsPageSeparately(
   supabase: SupabaseClient,
   userId: string
 ): Promise<AchievementsPageData> {
@@ -89,11 +127,20 @@ export async function fetchAchievementsPage(
     throw achievementsRes.error ?? progressRes.error ?? rarityRes.error ?? punchRes.error;
   }
 
-  const allAchievements = achievementsRes.data;
-  const userProgress = progressRes.data;
-  const rarityData = rarityRes.data;
-  const punchHistory = punchRes.data;
+  return buildAchievementsPage(
+    achievementsRes.data as AchievementRow[] | null,
+    progressRes.data as UserAchievementRow[] | null,
+    rarityRes.data as { achievement_id: string; unlock_count: number | string }[] | null,
+    punchRes.data as { completion_number: number; rolls_to_complete: number | null }[] | null
+  );
+}
 
+function buildAchievementsPage(
+  allAchievements: AchievementRow[] | null,
+  userProgress: UserAchievementRow[] | null,
+  rarityData: { achievement_id: string; unlock_count: number | string }[] | null,
+  punchHistory: { completion_number: number; rolls_to_complete: number | null }[] | null
+): AchievementsPageData {
   if (!allAchievements) return { achievements: [], rarityByAchievement: {} };
 
   const progressMap = new Map<string, UserAchievementRow>(
