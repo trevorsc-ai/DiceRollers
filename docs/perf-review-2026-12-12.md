@@ -81,8 +81,19 @@ These two merged Dec 1 (co-authored by an agent on `cursor/*` branches). #46 add
 Problems found, none urgent:
 
 - `evaluateAchievements` now reads a roller's whole history with `.limit(10000)`, but PostgREST caps responses at the project's max rows (1,000 by default) and the read is ordered oldest first. Once a roller passes 1,000 rolls, the newest rolls, including the one just saved, would be cut off and counters like Punch Card would be computed from stale data. The busiest roller has 239 rolls today, so this is latent. The fix is to order newest first or paginate.
-- The "Thread killed by timeout manager" PostgREST log lines that #46 cited as a spike symptom still appear about 60 times a day. That message comes from the Warp HTTP server's idle-connection timeout, so it most likely marks idle keep-alive connections being closed, not slow queries.
-- Remote migration history names version 021 `drop_puzzles_table`, while the repo's 021 is `new_achievements` (062 is also `drop_puzzles_table`). `supabase db push` may complain; repair the history before the next CLI push.
+- The "Thread killed by timeout manager" PostgREST log lines that #46 cited as a spike symptom still appear about 60 times a day. They are harmless: the Warp HTTP server writes them when it closes idle connections (see the Grok handoff below).
+- Remote migration history names version 021 `drop_puzzles_table`, while the repo's 021 is `new_achievements`. The rest of 001-080 was repaired on Dec 1 and matches. This one name difference is known and harmless.
+
+## Grok's Dec 12 handoff, assessed
+
+The retired DiceRollers Grok bot left a handoff on Dec 12. Where it overlaps with this review, the two agree, and a few of its points changed this PR.
+
+- Timeout log lines are not failures. Agreed. Grok tied each line to about 60 s after the last request, with zero 5xx responses and zero statement-timeout cancellations in the same window. Monitoring should alert on gateway 5xx and Postgres statement-timeout cancellations instead. The current `claude:dicerollers-daily` prompt already checks runtime errors, advisors and a smoke test, and does not count these lines, so it needs no change.
+- Queries are fast and the instance is healthy. Agreed, and this matches the measurements above. Grok concludes that caching aggregates or adding a materialized view would bring no measurable gain. That is right for Postgres time, so the "cache the global stats" idea above drops to low priority. The real cost is round trips at the gateway, which this PR cuts by making fewer requests, not by caching.
+- `/api/health` called a `ping` RPC that never existed. Fixed in this PR. The route now does a one-row `app_flags` read, so it really touches Postgres and stops logging a 404 on every check. anon has SELECT on `app_flags` and sees zero rows under RLS, so it returns no error.
+- Leaked-password protection is off. This is an Auth dashboard toggle only Travis can flip.
+- The remaining SECURITY DEFINER advisor notices are intentional (public leaderboard and stats aggregates). An advisor clean-up plan was never approved, so leave it.
+- A Supabase compute upgrade would quiet the idle-connection lines and might trim tail latency. It's optional and Travis's call; try this PR's fewer-round-trips approach first.
 
 ## Not changed
 
