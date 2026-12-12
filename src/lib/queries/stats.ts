@@ -271,3 +271,22 @@ export async function fetchAppFlag(supabase: SupabaseClient, key: AppFlagKey): P
   }
   return data?.enabled ?? false;
 }
+
+/* ── Full leaderboard (/stats/leaderboard) ───────────────────────── */
+
+export const fullLeaderboardQueryKey = ["fullLeaderboard"] as const;
+
+export interface FullLeaderboardData {
+  achievements: PodiumLeaderboardData["achievements"];
+  rollers: (PodiumRoller & { user_id: string })[];
+}
+
+export async function fetchFullLeaderboard(supabase: SupabaseClient): Promise<FullLeaderboardData> {
+  const { data, error } = await supabase.rpc("get_full_leaderboard");
+  if (error) {
+    console.error("[fetchFullLeaderboard] get_full_leaderboard failed", error);
+    throw error;
+  }
+  const raw = (data ?? { achievements: [], rollers: [] }) as FullLeaderboardData;
+  return { achievements: raw.achievements ?? [], rollers: raw.rollers ?? [] };
+}

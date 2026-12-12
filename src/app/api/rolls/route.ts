@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient as createServerClient } from "@/lib/supabase/server";
+import { createClient as createServerClient, getUserId } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { getAdjustedRollDate } from "@/lib/dateUtils";
 import { evaluateAchievements } from "@/lib/achievements";
@@ -8,11 +8,9 @@ import { fetchIsHalloweenActive } from "@/lib/queries/menu";
 export async function POST(req: NextRequest) {
   // Authenticate via session
   const supabase = await createServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await getUserId();
 
-  if (!user) {
+  if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -43,7 +41,7 @@ export async function POST(req: NextRequest) {
       halloweenActive = await fetchIsHalloweenActive(supabase);
     } catch (err) {
       console.error("Halloween menu check failed", {
-        userId: user.id,
+        userId: userId,
         error: err instanceof Error ? err.message : err,
       });
       return NextResponse.json({ error: "Couldn't check tonight's menu. Try again." }, { status: 500 });
@@ -64,7 +62,7 @@ export async function POST(req: NextRequest) {
   const { data: rollData, error: rollError } = await supabase
     .from("rolls")
     .insert({
-      user_id: user.id,
+      user_id: userId,
       roll_date: rollDate,
       roll_time: rollTime,
       red_die_number: redDieNumber,
@@ -86,10 +84,10 @@ export async function POST(req: NextRequest) {
   // save, but we log them so they're visible in server logs.
   let newAchievements: Awaited<ReturnType<typeof evaluateAchievements>> = [];
   try {
-    newAchievements = await evaluateAchievements(getAdminClient(), user.id, rollData, rollData.id);
+    newAchievements = await evaluateAchievements(getAdminClient(), userId, rollData, rollData.id);
   } catch (err) {
     console.error("evaluateAchievements failed", {
-      userId: user.id,
+      userId: userId,
       rollId: rollData.id,
       error: err instanceof Error ? err.message : err,
     });

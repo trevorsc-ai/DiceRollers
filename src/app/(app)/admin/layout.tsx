@@ -1,5 +1,5 @@
 import { Shield } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUserId } from "@/lib/supabase/server";
 
 /**
  * Server-side admin gate for every page under `/admin/*`. Each admin page
@@ -12,15 +12,13 @@ import { createClient } from "@/lib/supabase/server";
  */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return <AccessDenied />;
+  const userId = await getUserId();
+  if (!userId) return <AccessDenied />;
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("is_admin")
-    .eq("id", user.id)
+    .eq("id", userId)
     .single();
 
   if (!profile?.is_admin) return <AccessDenied />;

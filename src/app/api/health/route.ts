@@ -14,12 +14,13 @@ export async function GET() {
   try {
     const supabase = await createClient();
 
-    // Lightweight ping — select a constant from Postgres to verify connectivity
-    const { error } = await supabase.rpc("ping").maybeSingle();
+    // Lightweight real read. The old `rpc("ping")` call hit a function that
+    // never existed, so every check logged a 404 and PostgREST answered from
+    // its schema cache without touching Postgres. app_flags is one row; anon
+    // sees no rows under RLS, which still proves the database answered.
+    const { error } = await supabase.from("app_flags").select("key").limit(1);
 
-    // If ping RPC doesn't exist, fall back to a simple auth check which still
-    // hits the DB. A PGRST202 (function not found) is fine — DB is up.
-    if (error && error.code !== "PGRST202") {
+    if (error) {
       return NextResponse.json(
         {
           ok: false,
