@@ -213,3 +213,21 @@ body {
   .spooky-title { animation: none; }
   .spooky-float { animation: none; opacity: 0.3; }
 }
+
+/* ── Loading screen: orbiting d8 dice (src/app/(app)/loading.tsx) ───── */
+@keyframes d8-orbit { from { transform: rotateX(-14deg) rotateY(0); } to { transform: rotateX(-14deg) rotateY(360deg); } }
+@keyframes d8-counter { from { transform: rotateY(0); } to { transform: rotateY(-360deg); } }
+@keyframes d8-self { from { transform: rotateX(20deg) rotateY(0); } to { transform: rotateX(20deg) rotateY(720deg); } }
+@keyframes d8-ring {
+  0%, 100% { box-shadow: 0 0 18px rgba(255, 45, 85, 0.35); }
+  50% { box-shadow: 0 0 34px rgba(255, 45, 85, 0.7); }
+}
+.d8-orbit { animation: d8-orbit 3.2s linear infinite; }
+.d8-counter { animation: d8-counter 3.2s linear infinite; }
+.d8-self { animation: d8-self 1.6s linear infinite; }
+.d8-ring { animation: d8-ring 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .d8-orbit, .d8-counter { animation: none; }
+  .d8-self { animation-duration: 6s; }
+}
