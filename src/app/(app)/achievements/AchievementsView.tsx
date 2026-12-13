@@ -13,6 +13,7 @@ import {
   type AchievementWithProgress,
   type PunchCardInstance,
 } from "@/lib/queries/achievements";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 const CATEGORY_ORDER = [
   "youre_a_regular",
@@ -85,7 +86,7 @@ export default function AchievementsView({ userId }: { userId: string }) {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <p className="text-text-secondary">Loading...</p>
+        <DiceLoader size="page" />
       </div>
     );
   }

@@ -18,6 +18,7 @@ import { WrappedBanner } from "@/components/WrappedBanner";
 import AchievementTrackerView from "./AchievementTrackerView";
 import { fetchFeedPage, type FeedRoll, type RollsPage } from "@/lib/queries/rolls";
 import { useCurrentUserId } from "@/components/layout/CurrentUser";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 export default function FeedPage() {
   const supabase = createClient();
@@ -141,7 +142,7 @@ export default function FeedPage() {
             <WrappedBanner />
           </div>
           {loading ? (
-            <div className="text-center text-text-secondary py-12">Loading...</div>
+            <DiceLoader className="py-12" />
           ) : isError && rolls.length === 0 ? (
             <div className="text-center py-12 text-text-secondary">
               <p>Couldn&apos;t load the feed.</p>
@@ -171,9 +172,7 @@ export default function FeedPage() {
               ))}
               <div ref={sentinelRef} className="h-1" aria-hidden />
               {loadingMore && (
-                <div className="text-center text-text-secondary py-4 font-display text-[11px] tracking-[0.18em]">
-                  LOADING MORE…
-                </div>
+                <DiceLoader size="row" label="LOADING MORE…" />
               )}
               {!hasNextPage && !loadingMore && rolls.length > 0 && (
                 <div className="text-center text-text-muted py-6 font-display text-[10px] tracking-[0.22em]">

@@ -10,6 +10,7 @@ import {
   isHalloweenMenu,
   type MenuItem,
 } from "@/lib/queries/menu";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 const MENU_QUERY_KEY = adminMenuQueryKey();
 
@@ -114,7 +115,7 @@ export default function MenuPage() {
 
   if (loading) return (
     <div className="min-h-screen bg-background flex items-center justify-center">
-      <p className="text-text-secondary">Loading...</p>
+      <DiceLoader size="page" />
     </div>
   );
 

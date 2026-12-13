@@ -7,6 +7,7 @@ import {
   fetchPunchCardClubRoster,
   punchCardClubRosterQueryKey,
 } from "@/lib/queries/stats";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 interface ClubMember {
   rank: number;
@@ -307,9 +308,7 @@ function PunchCardClubModal({
         {/* List */}
         <div className="overflow-y-auto" style={{ padding: "4px 8px", margin: "0 -8px" }}>
           {roster.isPending ? (
-            <p style={{ fontFamily: "Space Mono, monospace", fontSize: 10, letterSpacing: "0.14em", color: T.textMute, textAlign: "center", padding: "24px 0" }}>
-              LOADING...
-            </p>
+            <DiceLoader className="py-6" />
           ) : roster.isError ? (
             <p style={{ fontFamily: "Space Mono, monospace", fontSize: 10, letterSpacing: "0.14em", color: T.pink, textAlign: "center", padding: "24px 0" }}>
               COULDN&apos;T LOAD THE CLUB
