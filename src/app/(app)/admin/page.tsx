@@ -7,6 +7,7 @@ import { Shield, List, TrendingUp, GraduationCap } from "lucide-react";
 import Link from "next/link";
 import { appFlagQueryKey, fetchAppFlag } from "@/lib/queries/stats";
 import { wrappedYear } from "@/lib/wrapped";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 interface UserRow {
   id: string;
@@ -115,7 +116,7 @@ export default function AdminPage() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <p className="text-text-secondary">Loading...</p>
+        <DiceLoader size="page" />
       </div>
     );
   }

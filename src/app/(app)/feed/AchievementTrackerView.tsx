@@ -16,6 +16,7 @@ import {
   type TrackerNearRow,
   type TrackerNearSection,
 } from "@/lib/queries/achievements";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 const PINK = "#FF2D55";
 const GOLD = "#FFD600";
@@ -212,7 +213,7 @@ export default function AchievementTrackerView({
   }
 
   if (isLoading) {
-    return <div className="text-center text-text-secondary py-12">Loading...</div>;
+    return <DiceLoader className="py-12" />;
   }
   if (isError || !data) {
     return <div className="text-center text-text-secondary py-12">Couldn&apos;t load the tracker.</div>;

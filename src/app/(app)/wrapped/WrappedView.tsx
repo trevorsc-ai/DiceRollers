@@ -15,6 +15,7 @@ import {
 } from "@/lib/queries/stats";
 import { assignSuperlatives } from "@/lib/wrapped";
 import { buildSlides } from "./WrappedSlides";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 /**
  * Tap-through story deck. Tap the right side (or →) to advance, the left
@@ -122,9 +123,7 @@ export default function WrappedView({
       >
         {loading ? (
           <Centered>
-            <p className="font-display text-[12px] tracking-[0.3em] text-text-secondary animate-pulse">
-              SHUFFLING THE DICE…
-            </p>
+            <DiceLoader size="page" label="SHUFFLING THE DICE…" />
           </Centered>
         ) : error ? (
           <Centered>

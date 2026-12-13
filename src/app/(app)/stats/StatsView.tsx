@@ -18,6 +18,7 @@ import {
   fetchPersonalStats,
   fetchGlobalStatsPage,
 } from "@/lib/queries/stats";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -144,9 +145,7 @@ export default function StatsView({ userId }: { userId: string }) {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <p className="text-text-secondary">Loading stats...</p>
-          </div>
+          <DiceLoader className="py-16" label="LOADING STATS…" />
         ) : failed && !stats ? (
           <div className="text-center text-text-secondary py-20">
             <p>Couldn&apos;t load stats.</p>

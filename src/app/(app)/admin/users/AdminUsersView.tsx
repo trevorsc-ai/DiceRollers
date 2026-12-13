@@ -20,6 +20,7 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 const CHART_STYLE = {
   cartesian: { stroke: "#252525", strokeDasharray: "3 3" },
@@ -74,7 +75,7 @@ export default function AdminUsersView() {
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <p className="text-text-secondary">Loading...</p>
+        <DiceLoader size="page" />
       </div>
     );
   }

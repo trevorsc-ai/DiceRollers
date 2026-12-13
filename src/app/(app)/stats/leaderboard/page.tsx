@@ -9,6 +9,7 @@ import { fetchFullLeaderboard, fullLeaderboardQueryKey } from "@/lib/queries/sta
 import UserProfileModal from "@/components/UserProfileModal";
 import { type PodiumAchievement, type PodiumRoller } from "@/components/PodiumLeaderboard";
 import { ChevronLeft, Trophy } from "lucide-react";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 const T = {
   surface:  "#1A1A1A",
@@ -302,24 +303,7 @@ export default function FullLeaderboardPage() {
 
       <div style={{ padding: "0 18px 84px" }}>
         {loading ? (
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              paddingTop: 80,
-            }}
-          >
-            <p
-              style={{
-                fontFamily: "Space Mono, monospace",
-                fontSize: 11,
-                color: T.textMute,
-                letterSpacing: "0.14em",
-              }}
-            >
-              LOADING...
-            </p>
-          </div>
+          <DiceLoader className="pt-16" />
         ) : (
           <div
             style={{

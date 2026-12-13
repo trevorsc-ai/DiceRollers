@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 interface UserProfile {
   username: string;
@@ -85,9 +86,7 @@ export default function UserProfileModal({ username, onClose }: UserProfileModal
         </div>
 
         {loading ? (
-          <div className="py-10 text-center text-text-secondary text-sm tracking-widest">
-            LOADING...
-          </div>
+          <DiceLoader className="py-8" />
         ) : !profile ? (
           <div className="py-10 text-center text-text-secondary text-sm">
             No data available.

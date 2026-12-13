@@ -14,6 +14,7 @@ import {
   type HistoryFilters,
   type HistoryRoll,
 } from "@/lib/queries/rolls";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -136,7 +137,7 @@ export default function HistoryView({ userId }: { userId: string }) {
 
         {/* Roll list */}
         {loading ? (
-          <div className="text-center text-text-secondary py-12">Loading...</div>
+          <DiceLoader className="py-12" />
         ) : isError && rolls.length === 0 ? (
           <div className="text-center text-text-secondary py-12">
             <p>Couldn&apos;t load your rolls.</p>
@@ -160,9 +161,7 @@ export default function HistoryView({ userId }: { userId: string }) {
             ))}
             <div ref={sentinelRef} className="h-1" aria-hidden />
             {loadingMore && (
-              <div className="text-center text-text-secondary py-4 font-display text-[11px] tracking-[0.18em]">
-                LOADING MORE…
-              </div>
+              <DiceLoader size="row" label="LOADING MORE…" />
             )}
             {!hasNextPage && !loadingMore && (
               <div className="text-center text-text-muted py-6 font-display text-[10px] tracking-[0.22em]">
