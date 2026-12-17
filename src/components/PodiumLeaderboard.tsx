@@ -545,6 +545,7 @@ export function PodiumLeaderboard({ data, onUserTap, festive }: Props) {
 
       {/* Card */}
       <div
+        className={hats ? "sweater-frame" : undefined}
         style={{
           background: T.surface,
           border: `1px solid rgba(255, 214, 0, 0.25)`,

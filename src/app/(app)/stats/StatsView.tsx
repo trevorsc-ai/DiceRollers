@@ -43,9 +43,9 @@ function HBarRow({ label, count, max, color }: { label: string; count: number; m
   );
 }
 
-function StatHero({ label, value, color }: { label: string; value: string; color: string }) {
+function StatHero({ label, value, color, festive }: { label: string; value: string; color: string; festive: boolean }) {
   return (
-    <div className="bg-surface rounded-2xl border border-surface-2 p-[14px_8px] text-center">
+    <div className={`bg-surface rounded-2xl border border-surface-2 p-[14px_8px] text-center${festive ? " sweater-frame" : ""}`}>
       <p
         className="font-display text-[28px] leading-none"
         style={{ color, textShadow: getNeonGlow(color) }}
@@ -163,13 +163,13 @@ export default function StatsView({ userId }: { userId: string }) {
         ) : (
           <>
             <div className="grid grid-cols-3 gap-2">
-              <StatHero label="TOTAL ROLLS" value={totalRolls.toString()} color="#FF2D55" />
-              <StatHero label="DOUBLES" value={totalDoubles.toString()} color="#FFD600" />
-              <StatHero label="DBL %" value={`${doublesPercent}`} color="#00FF88" />
+              <StatHero label="TOTAL ROLLS" value={totalRolls.toString()} color="#FF2D55" festive={festive} />
+              <StatHero label="DOUBLES" value={totalDoubles.toString()} color="#FFD600" festive={festive} />
+              <StatHero label="DBL %" value={`${doublesPercent}`} color="#00FF88" festive={festive} />
             </div>
 
             {mode === "personal" && (
-              <div className="bg-surface border border-surface-2 rounded-[18px] p-[14px_16px] flex items-center gap-3.5">
+              <div className={`bg-surface border border-surface-2 rounded-[18px] p-[14px_16px] flex items-center gap-3.5${festive ? " sweater-frame" : ""}`}>
                 <div
                   className="w-[46px] h-[46px] rounded-xl flex items-center justify-center shrink-0"
                   style={{

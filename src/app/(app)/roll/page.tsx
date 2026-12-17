@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import DiePicker from "@/components/DiePicker";
@@ -404,10 +405,21 @@ export default function RollPage() {
           </div>
         )}
 
-        {/* Always the last thing on the page once an admin releases Wrapped */}
+        {/* Wrapped stays in this slot. Holiday art sits under it. */}
         <div className="empty:hidden mt-1">
           <WrappedBanner />
         </div>
+        {sweater && (
+          <div className="holiday-santa" aria-hidden="true">
+            <Image
+              src="/images/holiday-drunk-santa.webp"
+              alt=""
+              width={960}
+              height={540}
+              draggable={false}
+            />
+          </div>
+        )}
       </div>
     </div>
   );
