@@ -14,6 +14,7 @@ import {
   type PunchCardInstance,
 } from "@/lib/queries/achievements";
 import { DiceLoader } from "@/components/loading/DiceLoader";
+import { useHolidayTheme } from "@/hooks/useHolidayTheme";
 
 const CATEGORY_ORDER = [
   "youre_a_regular",
@@ -39,6 +40,8 @@ export default function AchievementsView({ userId }: { userId: string }) {
       console.warn("localStorage failed:", err);
     }
   }, []);
+
+  const festive = useHolidayTheme();
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: achievementsPageQueryKey(userId),
@@ -122,7 +125,7 @@ export default function AchievementsView({ userId }: { userId: string }) {
 
       <div className="px-[18px] pb-[84px] flex flex-col gap-4">
         {/* Overall progress card */}
-        <div className="bg-surface border border-surface-2 rounded-[18px] p-[12px_14px]">
+        <div className={`bg-surface border border-surface-2 rounded-[18px] p-[12px_14px]${festive ? " sweater-frame" : ""}`}>
           <div className="flex items-center justify-between mb-2">
             <span className="font-display text-[10px] tracking-[0.18em] text-text-secondary">OVERALL</span>
             <span
@@ -193,6 +196,7 @@ export default function AchievementsView({ userId }: { userId: string }) {
                       achievement={a}
                       earned={isEarned(a)}
                       rarityCount={rarityByAchievement[a.id]}
+                      festive={festive}
                     />
                   ))}
                 </div>
@@ -209,14 +213,16 @@ function AchievementCard({
   achievement: a,
   earned,
   rarityCount,
+  festive,
 }: {
   achievement: AchievementWithProgress;
   earned: boolean;
   rarityCount?: number;
+  festive: boolean;
 }) {
   return (
     <div
-      className="bg-surface rounded-2xl p-3 border transition-colors"
+      className={`bg-surface rounded-2xl p-3 border transition-colors${festive ? " sweater-frame" : ""}`}
       style={{
         borderColor: earned ? "rgba(255,214,0,0.4)" : "#252525",
         boxShadow: earned ? "0 0 16px rgba(255,214,0,0.08)" : "none",

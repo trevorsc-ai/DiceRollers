@@ -8,6 +8,7 @@ import {
   punchCardClubRosterQueryKey,
 } from "@/lib/queries/stats";
 import { DiceLoader } from "@/components/loading/DiceLoader";
+import { useHolidayTheme } from "@/hooks/useHolidayTheme";
 
 interface ClubMember {
   rank: number;
@@ -338,6 +339,7 @@ export function PunchCardClubSection({
   currentUserId?: string | null;
 }) {
   const [openTab, setOpenTab] = useState<RosterTab | null>(null);
+  const festive = useHolidayTheme();
 
   if (members.length === 0) return null;
 
@@ -414,6 +416,7 @@ export function PunchCardClubSection({
 
       {/* Card */}
       <div
+        className={festive ? "sweater-frame" : undefined}
         style={{
           background: T.surface,
           border: `1px solid ${T.border}`,

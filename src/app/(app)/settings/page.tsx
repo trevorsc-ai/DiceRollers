@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useCurrentUserId } from "@/components/layout/CurrentUser";
 import { LogOut, Shield } from "lucide-react";
 import Link from "next/link";
+import { useHolidayTheme } from "@/hooks/useHolidayTheme";
 
 interface Profile {
   username: string;
@@ -21,6 +22,7 @@ export default function SettingsPage() {
   const queryClient = useQueryClient();
   // From the server layout; skips a network auth.getUser() before the read.
   const myUserId = useCurrentUserId();
+  const festive = useHolidayTheme();
 
   const { data: profile } = useQuery({
     queryKey: SETTINGS_PROFILE_KEY,
@@ -137,7 +139,7 @@ export default function SettingsPage() {
 
       <div className="space-y-4 max-w-sm mx-auto">
         {/* Handle */}
-        <div className="bg-surface rounded-2xl p-4 border border-surface-2">
+        <div className={`bg-surface rounded-2xl p-4 border border-surface-2${festive ? " sweater-frame" : ""}`}>
           <p className="text-text-primary text-sm font-medium mb-0.5">Handle</p>
           <p className="text-text-secondary text-xs mb-3">
             Changing your handle will update how you appear to others.

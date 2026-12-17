@@ -406,6 +406,36 @@ html.holiday-theme main.pb-safe {
     repeating-linear-gradient(90deg, #D62839 0 9px, #F1E6DA 9px 13px, #1FA363 13px 22px, #F1E6DA 22px 26px) border-box;
 }
 
+/* Same stripe as the combo card. Attach only while holiday_theme is on. */
+.sweater-frame {
+  position: relative;
+}
+
+.sweater-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    #D62839 0 9px,
+    #F1E6DA 9px 13px,
+    #1FA363 13px 22px,
+    #F1E6DA 22px 26px
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
 .sweater-save {
   border: none;
   background: repeating-linear-gradient(115deg, #D62839 0 14px, #F5F5F5 14px 28px);
@@ -526,6 +556,7 @@ html.holiday-theme.holiday-paused body {
 
 html.holiday-theme.holiday-paused main.pb-safe { padding-top: 0; }
 html.holiday-theme.holiday-paused .holiday-lights { display: none; }
+html.holiday-theme.holiday-paused .holiday-santa { display: none; }
 html.holiday-theme.holiday-paused .app-bottom-nav::before { display: none; }
 
 html.holiday-theme.holiday-paused .nav-tab-active {
@@ -535,6 +566,30 @@ html.holiday-theme.holiday-paused .nav-tab-active {
 
 html.holiday-theme.holiday-paused .nav-tab-bar {
   background-color: #FF2D55;
+}
+
+/* Roll-page footer art. Black pixels lighten into #0D0D0D. */
+.holiday-santa {
+  display: flex;
+  justify-content: center;
+  margin-top: 2px;
+  pointer-events: none;
+}
+
+.holiday-santa img {
+  width: min(100%, 440px);
+  height: auto;
+  display: block;
+  mix-blend-mode: lighten;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, #000 5%, #000 95%, transparent),
+    linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent, #000 5%, #000 95%, transparent),
+    linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent);
+  mask-composite: intersect;
+  user-select: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
