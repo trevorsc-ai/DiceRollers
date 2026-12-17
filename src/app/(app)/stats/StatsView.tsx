@@ -11,6 +11,8 @@ import { PodiumLeaderboard } from "@/components/PodiumLeaderboard";
 import { ChartCard } from "@/components/ChartCard";
 import { VerticalBarChart } from "@/components/VerticalBarChart";
 import { WrappedBanner } from "@/components/WrappedBanner";
+import { DreidelMark } from "@/components/holiday/HolidayMarks";
+import { useHolidayTheme } from "@/hooks/useHolidayTheme";
 import { getDrinkColor, getNeonGlow } from "@/lib/format";
 import {
   personalStatsQueryKey,
@@ -60,6 +62,7 @@ export default function StatsView({ userId }: { userId: string }) {
 
   const [mode, setMode] = useState<"personal" | "global">("personal");
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
+  const festive = useHolidayTheme();
 
   const personal = useQuery({
     queryKey: personalStatsQueryKey(userId),
@@ -179,12 +182,19 @@ export default function StatsView({ userId }: { userId: string }) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-display text-[9px] tracking-[0.22em] text-text-secondary">CURRENT STREAK</p>
-                  <p
-                    className="font-display text-[22px] leading-tight mt-0.5"
-                    style={{ color: "#FF2D55", textShadow: "0 0 10px rgba(255,45,85,0.5)" }}
-                  >
-                    {streak} {streak === 1 ? "DAY" : "DAYS"}
-                  </p>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <p
+                      className="font-display text-[22px] leading-tight"
+                      style={{ color: "#FF2D55", textShadow: "0 0 10px rgba(255,45,85,0.5)" }}
+                    >
+                      {streak} {streak === 1 ? "DAY" : "DAYS"}
+                    </p>
+                    {festive && streak > 0 && (
+                      <span className="dreidel-badge" aria-label="Dreidel">
+                        <DreidelMark size={18} />
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <Link
                   href="/history"
