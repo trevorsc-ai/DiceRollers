@@ -259,7 +259,7 @@ export async function fetchWrappedPour(
 
 /* ── App flags (admin-controlled switches, e.g. `wrapped_live`) ──── */
 
-export type AppFlagKey = "wrapped_live";
+export type AppFlagKey = "wrapped_live" | "holiday_theme";
 
 export const appFlagQueryKey = (key: AppFlagKey) => ["appFlag", key] as const;
 

@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { Trophy, Crown } from "lucide-react";
+import { SantaHat } from "@/components/holiday/HolidayMarks";
+import { useHolidayTheme } from "@/hooks/useHolidayTheme";
 
 /* ── Types ─────────────────────────────────────────────────────────── */
 
@@ -31,6 +33,8 @@ export interface PodiumLeaderboardData {
 interface Props {
   data: PodiumLeaderboardData;
   onUserTap?: (username: string) => void;
+  /** Override the holiday flag. Omit to follow holiday_theme. */
+  festive?: boolean;
 }
 
 /* ── Theme constants ─────────────────────────────────────────────── */
@@ -137,10 +141,12 @@ function PodiumStep({
   m,
   achievements,
   onTap,
+  festive,
 }: {
   m: PodiumRoller & { rank: number };
   achievements: PodiumAchievement[];
   onTap?: () => void;
+  festive: boolean;
 }) {
   const c         = rankColor(m.rank);
   const height    = PILLAR_HEIGHT[m.rank];
@@ -176,7 +182,20 @@ function PodiumStep({
     >
       {/* Avatar */}
       <div style={{ position: "relative" }}>
-        {m.rank === 1 && (
+        {festive ? (
+          <div
+            style={{
+              position: "absolute",
+              top: m.rank === 1 ? -18 : -14,
+              left: "50%",
+              transform: "translateX(-58%) rotate(-14deg)",
+              zIndex: 1,
+              lineHeight: 0,
+            }}
+          >
+            <SantaHat size={m.rank === 1 ? 32 : 26} />
+          </div>
+        ) : m.rank === 1 ? (
           <div
             style={{
               position: "absolute",
@@ -188,7 +207,7 @@ function PodiumStep({
           >
             <Crown size={18} fill="#FFD600" color="#FFD600" strokeWidth={0} />
           </div>
-        )}
+        ) : null}
         <div
           style={{
             width: avatarSz,
@@ -460,7 +479,9 @@ function TailRow({
 
 /* ── PodiumLeaderboard ────────────────────────────────────────────── */
 
-export function PodiumLeaderboard({ data, onUserTap }: Props) {
+export function PodiumLeaderboard({ data, onUserTap, festive }: Props) {
+  const flagOn = useHolidayTheme();
+  const hats = festive ?? flagOn;
   const { total_rollers, achievements, rollers } = data;
   if (rollers.length === 0) return null;
 
@@ -528,7 +549,7 @@ export function PodiumLeaderboard({ data, onUserTap }: Props) {
           background: T.surface,
           border: `1px solid rgba(255, 214, 0, 0.25)`,
           borderRadius: 16,
-          padding: "22px 12px 14px",
+          padding: hats ? "30px 12px 14px" : "22px 12px 14px",
           boxShadow: "0 0 18px rgba(255, 214, 0, 0.08)",
         }}
       >
@@ -546,6 +567,7 @@ export function PodiumLeaderboard({ data, onUserTap }: Props) {
               key={m.user_id}
               m={m}
               achievements={achievements}
+              festive={hats}
               onTap={onUserTap ? () => onUserTap(m.username) : undefined}
             />
           ))}

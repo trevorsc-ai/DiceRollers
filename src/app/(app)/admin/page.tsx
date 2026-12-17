@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Shield, List, TrendingUp, GraduationCap } from "lucide-react";
 import Link from "next/link";
 import { appFlagQueryKey, fetchAppFlag } from "@/lib/queries/stats";
+import { activeMenuQueryKey, fetchActiveMenu, isHalloweenMenu } from "@/lib/queries/menu";
 import { wrappedYear } from "@/lib/wrapped";
 import { DiceLoader } from "@/components/loading/DiceLoader";
 
@@ -77,6 +78,41 @@ export default function AdminPage() {
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: appFlagQueryKey("wrapped_live") }),
   });
+
+  const { data: holidayOn = false } = useQuery({
+    queryKey: appFlagQueryKey("holiday_theme"),
+    queryFn: () => fetchAppFlag(supabase, "holiday_theme"),
+  });
+
+  const { data: activeMenu = [] } = useQuery({
+    queryKey: activeMenuQueryKey(),
+    queryFn: () => fetchActiveMenu(supabase),
+    staleTime: 60_000,
+  });
+  const halloweenOn = isHalloweenMenu(activeMenu);
+
+  // Same as Wrapped: the switch flips only after the database confirms it.
+  const toggleHoliday = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const { error } = await supabase.rpc("set_app_flag", {
+        flag_key: "holiday_theme",
+        flag_enabled: enabled,
+      });
+      if (error) throw error;
+    },
+    onError: (err) => {
+      console.error("set_app_flag(holiday_theme) failed", err);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: appFlagQueryKey("holiday_theme") }),
+  });
+
+  function handleToggleHoliday() {
+    const enabling = !holidayOn;
+    const message = enabling
+      ? "Turn on Ugly Sweater Party for everyone? Holiday lights and festive copy. The drink menu and Daily Double stay as they are."
+      : "Turn off Ugly Sweater Party? Everyone goes back to the regular look.";
+    if (confirm(message)) toggleHoliday.mutate(enabling);
+  }
 
   function handleToggleWrapped() {
     const enabling = !wrappedLive;
@@ -223,6 +259,54 @@ export default function AdminPage() {
             <span
               className="absolute top-1 w-6 h-6 rounded-full bg-white transition-all"
               style={{ left: wrappedLive ? "calc(100% - 1.75rem)" : "0.25rem" }}
+            />
+          </button>
+        </div>
+        <div
+          className="rounded-2xl p-4 flex items-center justify-between gap-3 bg-surface"
+          style={
+            holidayOn
+              ? {
+                  border: "4px solid transparent",
+                  background:
+                    "linear-gradient(#1A1A1A,#1A1A1A) padding-box, repeating-linear-gradient(90deg,#D62839 0 8px,#F1E6DA 8px 12px,#1FA363 12px 20px,#F1E6DA 20px 24px) border-box",
+                }
+              : { border: "1px solid #252525" }
+          }
+        >
+          <div className="min-w-0">
+            <p className="text-text-primary font-medium">🎄 Ugly Sweater Party</p>
+            <p className="text-text-secondary text-xs">
+              {holidayOn
+                ? "ON. Lights and festive copy for everyone. Drinks and Daily Double stay put."
+                : "OFF. Regular look."}
+            </p>
+            {halloweenOn && (
+              <p className="text-[11px] mt-1" style={{ color: "#FF7A00" }}>
+                Halloween menu is on. It keeps the Roll page until you turn Halloween off.
+              </p>
+            )}
+            {toggleHoliday.error && (
+              <p className="text-neon-pink text-xs mt-1">
+                Couldn&apos;t switch Ugly Sweater Party: {toggleHoliday.error.message}
+              </p>
+            )}
+          </div>
+          <button
+            role="switch"
+            aria-checked={holidayOn}
+            aria-label="Ugly Sweater Party"
+            onClick={handleToggleHoliday}
+            disabled={toggleHoliday.isPending}
+            className="relative shrink-0 w-14 h-8 rounded-full border transition-colors disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFD600]"
+            style={{
+              background: holidayOn ? "#D62839" : "#181818",
+              borderColor: holidayOn ? "#D62839" : "#2A2A2A",
+            }}
+          >
+            <span
+              className="absolute top-1 w-6 h-6 rounded-full bg-white transition-all"
+              style={{ left: holidayOn ? "calc(100% - 1.75rem)" : "0.25rem" }}
             />
           </button>
         </div>

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient, getUserId } from "@/lib/supabase/server";
+import { HolidayLights } from "@/components/HolidayLights";
 import BottomNav from "@/components/layout/BottomNav";
 import { CurrentUserProvider } from "@/components/layout/CurrentUser";
 import TwinsiesReconciler from "@/components/TwinsiesReconciler";
@@ -26,6 +27,7 @@ export default async function AppLayout({
   return (
     <CurrentUserProvider userId={userId}>
       <div className="scanlines flex flex-col min-h-screen bg-background">
+        <HolidayLights />
         <main className="flex-1 pb-safe overflow-y-auto">
           {children}
         </main>

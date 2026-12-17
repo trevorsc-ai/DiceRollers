@@ -6,13 +6,20 @@ interface DiePickerProps {
   color: "red" | "white";
   value: number | null;
   onChange: (value: number) => void;
-  /** "spooky" = Halloween palette: red die glows orange, white die glows purple. */
-  variant?: "default" | "spooky";
+  /** "spooky" = Halloween. "sweater" = Ugly Sweater Party patches. */
+  variant?: "default" | "spooky" | "sweater";
 }
 
 const DIE_FACES = [1, 2, 3, 4, 5, 6, 7, 8];
 
-export default function DiePicker({ color, value, onChange, variant = "default" }: DiePickerProps) {
+export default function DiePicker(props: DiePickerProps) {
+  if (props.variant === "sweater") {
+    return <SweaterDiePicker color={props.color} value={props.value} onChange={props.onChange} />;
+  }
+  return <DefaultDiePicker {...props} />;
+}
+
+function DefaultDiePicker({ color, value, onChange, variant = "default" }: DiePickerProps) {
   const [lastPicked, setLastPicked] = useState<number | null>(null);
 
   const isRed = color === "red";
@@ -100,6 +107,63 @@ export default function DiePicker({ color, value, onChange, variant = "default" 
 
           return (
             <button key={num} onClick={() => handlePick(num)} style={btnStyle}>
+              {num}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function SweaterDiePicker({
+  color,
+  value,
+  onChange,
+}: {
+  color: "red" | "white";
+  value: number | null;
+  onChange: (value: number) => void;
+}) {
+  const [lastPicked, setLastPicked] = useState<number | null>(null);
+  const isRed = color === "red";
+
+  function handlePick(num: number) {
+    setLastPicked(num);
+    setTimeout(() => setLastPicked(null), 300);
+    onChange(num);
+  }
+
+  return (
+    <div className={`sweater-picker w-full min-w-0 ${isRed ? "sweater-picker-red" : "sweater-picker-green"}`}>
+      <div className="flex items-center gap-1.5 self-start">
+        <span className={`w-2 h-2 rounded-full shrink-0 ${isRed ? "sweater-dot-red" : "sweater-dot-green"}`} />
+        <span className="font-display text-[10px] tracking-[0.18em] text-[#E7D5C6]">
+          {isRed ? "BEER · RED" : "SHOT · WHITE"}
+        </span>
+      </div>
+
+      <div className={`sweater-die ${isRed ? "sweater-die-red" : "sweater-die-green"} ${value === null ? "is-empty" : ""}`}>
+        <span
+          className={`font-display font-bold leading-none ${value === null ? "text-[26px] text-[#A8927F]" : "text-[34px]"}`}
+          style={{ color: value === null ? undefined : isRed ? "#FF4D5E" : "#7BE0A8" }}
+        >
+          {value ?? "?"}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-4 gap-1 w-full">
+        {DIE_FACES.map((num) => {
+          const selected = value === num;
+          const popping = lastPicked === num;
+          return (
+            <button
+              key={num}
+              type="button"
+              onClick={() => handlePick(num)}
+              aria-pressed={selected}
+              className={`sweater-num ${isRed ? "sweater-num-red" : "sweater-num-green"} ${selected ? "is-selected" : ""} ${popping ? "is-pop" : ""}`}
+            >
               {num}
             </button>
           );

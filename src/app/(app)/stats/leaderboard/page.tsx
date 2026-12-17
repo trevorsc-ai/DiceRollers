@@ -9,6 +9,8 @@ import { fetchFullLeaderboard, fullLeaderboardQueryKey } from "@/lib/queries/sta
 import UserProfileModal from "@/components/UserProfileModal";
 import { type PodiumAchievement, type PodiumRoller } from "@/components/PodiumLeaderboard";
 import { ChevronLeft, Trophy } from "lucide-react";
+import { SantaHat } from "@/components/holiday/HolidayMarks";
+import { useHolidayTheme } from "@/hooks/useHolidayTheme";
 import { DiceLoader } from "@/components/loading/DiceLoader";
 
 const T = {
@@ -58,10 +60,12 @@ function LeaderRow({
   m,
   achievements,
   onTap,
+  festive,
 }: {
   m: RollerRow;
   achievements: PodiumAchievement[];
   onTap: () => void;
+  festive: boolean;
 }) {
   const isYou  = m.you;
   const rc     = rankColor(m.rank);
@@ -118,26 +122,16 @@ function LeaderRow({
         </span>
 
         {/* Avatar chip */}
-        <div
-          style={{
-            width: 30,
-            height: 30,
-            borderRadius: "50%",
-            background: "#0D0D0D",
-            border: `1.5px solid ${m.rank <= 3 ? rc : isYou ? T.pink : T.border}`,
-            boxShadow: m.rank <= 3 ? `0 0 6px ${rc}55` : "none",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontFamily: "Space Mono, monospace",
-            fontWeight: 700,
-            fontSize: 11,
-            color: m.rank <= 3 ? rc : isYou ? T.pink : T.textDim,
-            flexShrink: 0,
-          }}
-        >
-          {m.username.slice(0, 2).toUpperCase()}
-        </div>
+        {festive && m.rank <= 3 ? (
+          <div style={{ position: "relative", width: 30, height: 30, flexShrink: 0 }}>
+            <span style={{ position: "absolute", top: -10, left: 4, zIndex: 1, lineHeight: 0 }}>
+              <SantaHat size={20} />
+            </span>
+            <AvatarChip m={m} rc={rc} isYou={isYou} />
+          </div>
+        ) : (
+          <AvatarChip m={m} rc={rc} isYou={isYou} />
+        )}
 
         {/* Body */}
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
@@ -214,12 +208,38 @@ function LeaderRow({
   );
 }
 
+function AvatarChip({ m, rc, isYou }: { m: RollerRow; rc: string; isYou: boolean }) {
+  return (
+    <div
+      style={{
+        width: 30,
+        height: 30,
+        borderRadius: "50%",
+        background: "#0D0D0D",
+        border: `1.5px solid ${m.rank <= 3 ? rc : isYou ? T.pink : T.border}`,
+        boxShadow: m.rank <= 3 ? `0 0 6px ${rc}55` : "none",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontFamily: "Space Mono, monospace",
+        fontWeight: 700,
+        fontSize: 11,
+        color: m.rank <= 3 ? rc : isYou ? T.pink : T.textDim,
+        flexShrink: 0,
+      }}
+    >
+      {m.username.slice(0, 2).toUpperCase()}
+    </div>
+  );
+}
+
 export default function FullLeaderboardPage() {
   const supabase = createClient();
   const router   = useRouter();
 
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
   const myUserId = useCurrentUserId();
+  const festive = useHolidayTheme();
 
   // Was a useEffect that waited on a network auth.getUser() before even
   // starting the RPC. The user id now comes from the server layout, and the
@@ -343,6 +363,7 @@ export default function FullLeaderboardPage() {
                   key={m.user_id}
                   m={m}
                   achievements={achievements}
+                  festive={festive}
                   onTap={() => setSelectedUser(m.username)}
                 />
               ))}

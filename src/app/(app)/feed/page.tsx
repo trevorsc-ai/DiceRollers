@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import UserProfileModal from "@/components/UserProfileModal";
-import { Dice6 } from "lucide-react";
+import { RollLikeButton } from "@/components/roll/RollLikeButton";
 import { formatRelativeTime } from "@/lib/format";
 import { useDailyDoubleLogos } from "@/hooks/useDailyDoubleLogos";
 import { useScrollSentinel } from "@/hooks/useScrollSentinel";
@@ -203,14 +203,6 @@ function FeedCard({
   onUserClick: (username: string) => void;
   dailyDoubleLogo: ReturnType<typeof useDailyDoubleLogos>;
 }) {
-  const [bouncing, setBouncing] = useState(false);
-
-  function handleLike() {
-    setBouncing(true);
-    setTimeout(() => setBouncing(false), 400);
-    onToggleLike(roll.id, roll.likedByMe);
-  }
-
   const timeAgo = formatRelativeTime(roll.roll_time);
   const timestamp = new Date(roll.roll_time).toLocaleString("en-US", {
     month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
@@ -235,18 +227,11 @@ function FeedCard({
       }
       footer={
         <div className="flex items-center gap-1.5 pt-2 mt-2.5 border-t border-surface-2">
-          <button
-            onClick={handleLike}
-            className="flex items-center gap-1.5 transition-all"
-            style={{
-              color: roll.likedByMe ? "#FF2D55" : "#555",
-              transform: bouncing ? "scale(1.25)" : "scale(1)",
-              transition: "transform 0.18s, color 0.15s",
-            }}
-          >
-            <Dice6 className="w-4 h-4" strokeWidth={roll.likedByMe ? 2.5 : 1.5} />
-            <span className="font-display text-[11px]">{roll.likeCount}</span>
-          </button>
+          <RollLikeButton
+            likedByMe={roll.likedByMe}
+            likeCount={roll.likeCount}
+            onClick={() => onToggleLike(roll.id, roll.likedByMe)}
+          />
         </div>
       }
     />
