@@ -24,7 +24,8 @@ const formatClock = (d: Date) =>
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * The 100th person to hit the gong wins a free roll. Mounted in the app layout
+ * The 100th person to hit the gong wins a free roll. The prize is a surprise in
+ * an envelope behind the bar, so nothing here may say what it is. Mounted in the app layout
  * and driven by the database row, so the winner still gets it if the roll
  * response is lost or the tab closes. Pops open once by itself, then stays
  * reachable from a floating button until a bartender redeems it.
@@ -54,7 +55,7 @@ export default function GongMilestone({ userId }: { userId: string }) {
     setOpen(true);
   }, [active, userId]);
 
-  // `open` outlives redemption so the bartender sees the REDEEMED stamp.
+  // `open` outlives redemption so the bartender sees the DELIVERED stamp.
   if (pass && open) return <GongOverlay pass={pass} userId={userId} onClose={() => setOpen(false)} />;
   if (!active) return null;
 
@@ -64,7 +65,7 @@ export default function GongMilestone({ userId }: { userId: string }) {
       className="fixed left-1/2 -translate-x-1/2 z-40 px-5 py-2.5 rounded-full bg-neon-gold text-background font-display text-xs font-bold tracking-[0.14em] whitespace-nowrap shadow-neon-gold"
       style={{ bottom: "calc(4.75rem + env(safe-area-inset-bottom))" }}
     >
-      🔔 YOUR FREE ROLL PASS
+      🔔 YOUR GOLDEN GONG PASS
     </button>
   );
 }
@@ -130,7 +131,7 @@ function GongOverlay({ pass, userId, onClose }: { pass: GongPass; userId: string
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-label="You are the 100th person to hit the gong. This roll's on us."
+      aria-label="You are the 100th person to hit the gong. Check with a bartender for an envelope."
       onKeyDown={(e) => e.key === "Escape" && onClose()}
       className="fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden overscroll-contain bg-black/90 outline-none"
     >
@@ -160,16 +161,16 @@ function GongOverlay({ pass, userId, onClose }: { pass: GongPass; userId: string
           <div className="gong-ticket relative overflow-hidden rounded-[18px] mt-3.5 p-4 text-[#111]">
             {!redeemed && <div aria-hidden className="gong-holo" />}
             <p className="font-display font-bold text-[10px] tracking-[0.3em] opacity-75">🎟 GOLDEN GONG PASS</p>
-            <p className="font-display font-bold text-[20px] mt-1">THIS ROLL&apos;S ON US</p>
+            <p className="font-display font-bold text-[20px] mt-1">CHECK WITH A BARTENDER</p>
             <p className="text-[13.5px] font-medium leading-snug mt-1.5">
-              Show this to a bartender and the admins will cover your dice roll.
+              There&apos;s an envelope waiting for you.
             </p>
             <div className="border-t-2 border-dashed border-black/35 -mx-4 mt-3 mb-2.5" />
             <div className="flex justify-between gap-3 font-display text-left">
               <TicketField label="ROLLER" value={pass.username} grow />
               <TicketField label="GONG" value={`#${GONG_MILESTONE}`} />
               {redeemed ? (
-                <TicketField label="USED AT" value={formatClock(new Date(pass.redeemedAt as string))} />
+                <TicketField label="PICKED UP" value={formatClock(new Date(pass.redeemedAt as string))} />
               ) : (
                 <TicketField label="🔴 LIVE" value={clock} />
               )}
@@ -177,7 +178,7 @@ function GongOverlay({ pass, userId, onClose }: { pass: GongPass; userId: string
             {redeemed && (
               <div className="gong-stamp absolute inset-0 flex items-center justify-center">
                 <span className="font-display font-bold text-[26px] tracking-[0.12em] text-[#0a6b33] border-4 border-[#0a6b33] rounded-lg px-3 py-1 bg-[#FFE97A]">
-                  REDEEMED
+                  DELIVERED
                 </span>
               </div>
             )}
@@ -185,7 +186,7 @@ function GongOverlay({ pass, userId, onClose }: { pass: GongPass; userId: string
 
           <p className="text-text-secondary text-[11px] leading-snug mt-2.5 mb-3.5">
             {redeemed
-              ? "This pass has been used. Thanks for hitting the gong!"
+              ? "Envelope handed over. Thanks for hitting the gong!"
               : "Bartenders: the clock ticks on the real pass. If it's frozen, it's a screenshot."}
           </p>
 
@@ -194,7 +195,7 @@ function GongOverlay({ pass, userId, onClose }: { pass: GongPass; userId: string
           )}
           {redeem.error && (
             <p role="alert" className="text-neon-pink text-xs mt-2">
-              Couldn&apos;t redeem it. Check the connection and hold again.
+              Couldn&apos;t save that. Check the connection and hold again.
             </p>
           )}
           <button
@@ -262,7 +263,7 @@ function HoldToRedeem({ pending, onRedeem }: { pending: boolean; onRedeem: () =>
           transition: `transform ${holding ? HOLD_MS : 150}ms linear`,
         }}
       />
-      <span className="relative">{pending ? "REDEEMING..." : "BARTENDER: HOLD TO REDEEM"}</span>
+      <span className="relative">{pending ? "ONE SEC..." : "BARTENDER: HOLD TO HAND OVER"}</span>
     </button>
   );
 }
