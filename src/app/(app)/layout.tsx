@@ -4,6 +4,7 @@ import { HolidayLights } from "@/components/HolidayLights";
 import BottomNav from "@/components/layout/BottomNav";
 import { CurrentUserProvider } from "@/components/layout/CurrentUser";
 import TwinsiesReconciler from "@/components/TwinsiesReconciler";
+import GongMilestone from "@/components/GongMilestone";
 import WrappedPopup from "@/components/WrappedPopup";
 
 export default async function AppLayout({
@@ -34,6 +35,7 @@ export default async function AppLayout({
         <BottomNav userId={userId} />
         <TwinsiesReconciler />
         <WrappedPopup userId={userId} />
+        <GongMilestone userId={userId} />
       </div>
     </CurrentUserProvider>
   );

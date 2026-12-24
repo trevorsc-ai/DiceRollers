@@ -7,6 +7,7 @@ import { Shield, List, TrendingUp, GraduationCap } from "lucide-react";
 import Link from "next/link";
 import { appFlagQueryKey, fetchAppFlag } from "@/lib/queries/stats";
 import { activeMenuQueryKey, fetchActiveMenu, isHalloweenMenu } from "@/lib/queries/menu";
+import { GONG_MILESTONE, fetchGongStatus, gongStatusQueryKey } from "@/lib/queries/gong";
 import { wrappedYear } from "@/lib/wrapped";
 import { DiceLoader } from "@/components/loading/DiceLoader";
 
@@ -77,6 +78,11 @@ export default function AdminPage() {
       console.error("set_app_flag(wrapped_live) failed", err);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: appFlagQueryKey("wrapped_live") }),
+  });
+
+  const { data: gong, error: gongError } = useQuery({
+    queryKey: gongStatusQueryKey,
+    queryFn: () => fetchGongStatus(supabase),
   });
 
   const { data: holidayOn = false } = useQuery({
@@ -309,6 +315,25 @@ export default function AdminPage() {
               style={{ left: holidayOn ? "calc(100% - 1.75rem)" : "0.25rem" }}
             />
           </button>
+        </div>
+        <div
+          className="bg-surface rounded-2xl p-4 border"
+          style={{ borderColor: gong?.awardedAt && !gong.redeemedAt ? "#FFD600" : "#252525" }}
+        >
+          <p className="text-text-primary font-medium">🔔 100th Gong</p>
+          <p className="text-text-secondary text-xs">
+            {gongError
+              ? "Couldn't load the gong count."
+              : !gong
+                ? "Loading..."
+                : !gong.awardedAt
+                  ? `${gong.count} of ${GONG_MILESTONE} rollers have hit the gong. The ${GONG_MILESTONE}th gets a free roll.`
+                  : `${gong.winner ?? "A deleted account"} won ${new Date(gong.awardedAt).toLocaleString()}. ${
+                      gong.redeemedAt
+                        ? `Free roll redeemed ${new Date(gong.redeemedAt).toLocaleString()}.`
+                        : "Free roll not redeemed yet."
+                    }`}
+          </p>
         </div>
         <Link
           href="/learn"

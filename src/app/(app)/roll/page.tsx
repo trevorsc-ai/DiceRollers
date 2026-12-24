@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import DiePicker from "@/components/DiePicker";
 import DoublesConfetti from "@/components/DoublesConfetti";
@@ -15,6 +15,9 @@ import { WrappedBanner } from "@/components/WrappedBanner";
 import { Check, Settings } from "lucide-react";
 import type { AchievementInfo } from "@/lib/achievements";
 import { activeMenuQueryKey, fetchActiveMenu, isHalloweenMenu } from "@/lib/queries/menu";
+import { ACHIEVEMENT_IDS } from "@/lib/achievementIds";
+import { gongPassQueryKey } from "@/lib/queries/gong";
+import { useCurrentUserId } from "@/components/layout/CurrentUser";
 import { isMalort as isMalortDrink } from "@/lib/drinks";
 import { useHolidayTheme } from "@/hooks/useHolidayTheme";
 import { DreidelMark } from "@/components/holiday/HolidayMarks";
@@ -41,6 +44,8 @@ interface SaveRollResponse {
 
 export default function RollPage() {
   const supabase = createClient();
+  const queryClient = useQueryClient();
+  const userId = useCurrentUserId();
 
   const [redDie, setRedDie] = useState<number | null>(null);
   const [whiteDie, setWhiteDie] = useState<number | null>(null);
@@ -81,6 +86,10 @@ export default function RollPage() {
     },
     onSuccess: ({ newAchievements: earned }) => {
       setSaved(true);
+      // First roll ever: check whether it was the 100th gong (GongMilestone).
+      if (userId && earned?.some((a) => a.id === ACHIEVEMENT_IDS.RING_GONG)) {
+        queryClient.invalidateQueries({ queryKey: gongPassQueryKey(userId) });
+      }
       if (earned && earned.length > 0) {
         try {
           const existing = JSON.parse(localStorage.getItem("new_achievements") ?? "[]");
