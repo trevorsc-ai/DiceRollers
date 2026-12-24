@@ -96,6 +96,35 @@ export type Database = {
         }
         Relationships: []
       }
+      gong_milestones: {
+        Row: {
+          awarded_at: string
+          milestone: number
+          redeemed_at: string | null
+          user_id: string | null
+        }
+        Insert: {
+          awarded_at?: string
+          milestone: number
+          redeemed_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          awarded_at?: string
+          milestone?: number
+          redeemed_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gong_milestones_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       menu_items: {
         Row: {
           die_color: string
@@ -528,6 +557,7 @@ export type Database = {
         Args: { p_end: string; p_start: string; p_user: string }
         Returns: Json
       }
+      redeem_gong_pass: { Args: never; Returns: string }
       set_app_flag: {
         Args: { flag_enabled: boolean; flag_key: string }
         Returns: undefined
