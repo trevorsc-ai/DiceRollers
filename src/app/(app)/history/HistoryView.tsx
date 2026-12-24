@@ -14,6 +14,7 @@ import {
   type HistoryFilters,
   type HistoryRoll,
 } from "@/lib/queries/rolls";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -26,10 +27,14 @@ export default function HistoryView({ userId }: { userId: string }) {
     queryKey: historyTotalQueryKey(userId),
     staleTime: 60_000,
     queryFn: async (): Promise<number> => {
-      const { count } = await supabase
+      const { count, error } = await supabase
         .from("rolls")
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId);
+      if (error) {
+        console.error("[HistoryView] failed to count rolls", { userId, error });
+        throw error;
+      }
       return count ?? 0;
     },
   });
@@ -62,6 +67,8 @@ export default function HistoryView({ userId }: { userId: string }) {
   const {
     data,
     isLoading: loading,
+    isError,
+    refetch,
     isFetchingNextPage: loadingMore,
     hasNextPage,
     fetchNextPage,
@@ -70,6 +77,7 @@ export default function HistoryView({ userId }: { userId: string }) {
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => fetchHistoryPage(supabase, userId, filters, pageParam),
     getNextPageParam: (lastPage) => lastPage.nextCursor,
+    staleTime: 60_000,
   });
 
   const rolls: HistoryRoll[] = data?.pages.flatMap((p) => p.items) ?? [];
@@ -129,7 +137,18 @@ export default function HistoryView({ userId }: { userId: string }) {
 
         {/* Roll list */}
         {loading ? (
-          <div className="text-center text-text-secondary py-12">Loading...</div>
+          <DiceLoader className="py-12" />
+        ) : isError && rolls.length === 0 ? (
+          <div className="text-center text-text-secondary py-12">
+            <p>Couldn&apos;t load your rolls.</p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="mt-3 font-display text-[11px] tracking-[0.16em] text-neon-pink"
+            >
+              TRY AGAIN
+            </button>
+          </div>
         ) : rolls.length === 0 ? (
           <div className="text-center text-text-secondary py-12">
             <p className="text-4xl mb-3">🎲</p>
@@ -142,9 +161,7 @@ export default function HistoryView({ userId }: { userId: string }) {
             ))}
             <div ref={sentinelRef} className="h-1" aria-hidden />
             {loadingMore && (
-              <div className="text-center text-text-secondary py-4 font-display text-[11px] tracking-[0.18em]">
-                LOADING MORE…
-              </div>
+              <DiceLoader size="row" label="LOADING MORE…" />
             )}
             {!hasNextPage && !loadingMore && (
               <div className="text-center text-text-muted py-6 font-display text-[10px] tracking-[0.22em]">

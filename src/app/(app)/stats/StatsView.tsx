@@ -11,6 +11,8 @@ import { PodiumLeaderboard } from "@/components/PodiumLeaderboard";
 import { ChartCard } from "@/components/ChartCard";
 import { VerticalBarChart } from "@/components/VerticalBarChart";
 import { WrappedBanner } from "@/components/WrappedBanner";
+import { DreidelMark } from "@/components/holiday/HolidayMarks";
+import { useHolidayTheme } from "@/hooks/useHolidayTheme";
 import { getDrinkColor, getNeonGlow } from "@/lib/format";
 import {
   personalStatsQueryKey,
@@ -18,6 +20,7 @@ import {
   fetchPersonalStats,
   fetchGlobalStatsPage,
 } from "@/lib/queries/stats";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -40,9 +43,9 @@ function HBarRow({ label, count, max, color }: { label: string; count: number; m
   );
 }
 
-function StatHero({ label, value, color }: { label: string; value: string; color: string }) {
+function StatHero({ label, value, color, festive }: { label: string; value: string; color: string; festive: boolean }) {
   return (
-    <div className="bg-surface rounded-2xl border border-surface-2 p-[14px_8px] text-center">
+    <div className={`bg-surface rounded-2xl border border-surface-2 p-[14px_8px] text-center${festive ? " sweater-frame" : ""}`}>
       <p
         className="font-display text-[28px] leading-none"
         style={{ color, textShadow: getNeonGlow(color) }}
@@ -59,6 +62,7 @@ export default function StatsView({ userId }: { userId: string }) {
 
   const [mode, setMode] = useState<"personal" | "global">("personal");
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
+  const festive = useHolidayTheme();
 
   const personal = useQuery({
     queryKey: personalStatsQueryKey(userId),
@@ -75,6 +79,11 @@ export default function StatsView({ userId }: { userId: string }) {
 
   const stats = mode === "personal" ? personal.data ?? null : global.data?.stats ?? null;
   const loading = mode === "personal" ? personal.isLoading : global.isLoading;
+  const failed = mode === "personal" ? personal.isError : global.isError;
+  const retry = () => {
+    if (mode === "personal") personal.refetch();
+    else global.refetch();
+  };
 
   const totalRolls = stats?.total_rolls ?? 0;
   const totalDoubles = stats?.total_doubles ?? 0;
@@ -139,19 +148,28 @@ export default function StatsView({ userId }: { userId: string }) {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <p className="text-text-secondary">Loading stats...</p>
+          <DiceLoader className="py-16" label="LOADING STATS…" />
+        ) : failed && !stats ? (
+          <div className="text-center text-text-secondary py-20">
+            <p>Couldn&apos;t load stats.</p>
+            <button
+              type="button"
+              onClick={retry}
+              className="mt-3 font-display text-[11px] tracking-[0.16em] text-neon-pink"
+            >
+              TRY AGAIN
+            </button>
           </div>
         ) : (
           <>
             <div className="grid grid-cols-3 gap-2">
-              <StatHero label="TOTAL ROLLS" value={totalRolls.toString()} color="#FF2D55" />
-              <StatHero label="DOUBLES" value={totalDoubles.toString()} color="#FFD600" />
-              <StatHero label="DBL %" value={`${doublesPercent}`} color="#00FF88" />
+              <StatHero label="TOTAL ROLLS" value={totalRolls.toString()} color="#FF2D55" festive={festive} />
+              <StatHero label="DOUBLES" value={totalDoubles.toString()} color="#FFD600" festive={festive} />
+              <StatHero label="DBL %" value={`${doublesPercent}`} color="#00FF88" festive={festive} />
             </div>
 
             {mode === "personal" && (
-              <div className="bg-surface border border-surface-2 rounded-[18px] p-[14px_16px] flex items-center gap-3.5">
+              <div className={`bg-surface border border-surface-2 rounded-[18px] p-[14px_16px] flex items-center gap-3.5${festive ? " sweater-frame" : ""}`}>
                 <div
                   className="w-[46px] h-[46px] rounded-xl flex items-center justify-center shrink-0"
                   style={{
@@ -164,12 +182,19 @@ export default function StatsView({ userId }: { userId: string }) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-display text-[9px] tracking-[0.22em] text-text-secondary">CURRENT STREAK</p>
-                  <p
-                    className="font-display text-[22px] leading-tight mt-0.5"
-                    style={{ color: "#FF2D55", textShadow: "0 0 10px rgba(255,45,85,0.5)" }}
-                  >
-                    {streak} {streak === 1 ? "DAY" : "DAYS"}
-                  </p>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <p
+                      className="font-display text-[22px] leading-tight"
+                      style={{ color: "#FF2D55", textShadow: "0 0 10px rgba(255,45,85,0.5)" }}
+                    >
+                      {streak} {streak === 1 ? "DAY" : "DAYS"}
+                    </p>
+                    {festive && streak > 0 && (
+                      <span className="dreidel-badge" aria-label="Dreidel">
+                        <DreidelMark size={18} />
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <Link
                   href="/history"

@@ -1,11 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
+import { useCurrentUserId } from "@/components/layout/CurrentUser";
+import { fetchFullLeaderboard, fullLeaderboardQueryKey } from "@/lib/queries/stats";
 import UserProfileModal from "@/components/UserProfileModal";
 import { type PodiumAchievement, type PodiumRoller } from "@/components/PodiumLeaderboard";
 import { ChevronLeft, Trophy } from "lucide-react";
+import { SantaHat } from "@/components/holiday/HolidayMarks";
+import { useHolidayTheme } from "@/hooks/useHolidayTheme";
+import { DiceLoader } from "@/components/loading/DiceLoader";
 
 const T = {
   surface:  "#1A1A1A",
@@ -54,10 +60,12 @@ function LeaderRow({
   m,
   achievements,
   onTap,
+  festive,
 }: {
   m: RollerRow;
   achievements: PodiumAchievement[];
   onTap: () => void;
+  festive: boolean;
 }) {
   const isYou  = m.you;
   const rc     = rankColor(m.rank);
@@ -114,26 +122,16 @@ function LeaderRow({
         </span>
 
         {/* Avatar chip */}
-        <div
-          style={{
-            width: 30,
-            height: 30,
-            borderRadius: "50%",
-            background: "#0D0D0D",
-            border: `1.5px solid ${m.rank <= 3 ? rc : isYou ? T.pink : T.border}`,
-            boxShadow: m.rank <= 3 ? `0 0 6px ${rc}55` : "none",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontFamily: "Space Mono, monospace",
-            fontWeight: 700,
-            fontSize: 11,
-            color: m.rank <= 3 ? rc : isYou ? T.pink : T.textDim,
-            flexShrink: 0,
-          }}
-        >
-          {m.username.slice(0, 2).toUpperCase()}
-        </div>
+        {festive && m.rank <= 3 ? (
+          <div style={{ position: "relative", width: 30, height: 30, flexShrink: 0 }}>
+            <span style={{ position: "absolute", top: -10, left: 4, zIndex: 1, lineHeight: 0 }}>
+              <SantaHat size={20} />
+            </span>
+            <AvatarChip m={m} rc={rc} isYou={isYou} />
+          </div>
+        ) : (
+          <AvatarChip m={m} rc={rc} isYou={isYou} />
+        )}
 
         {/* Body */}
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
@@ -210,37 +208,52 @@ function LeaderRow({
   );
 }
 
+function AvatarChip({ m, rc, isYou }: { m: RollerRow; rc: string; isYou: boolean }) {
+  return (
+    <div
+      style={{
+        width: 30,
+        height: 30,
+        borderRadius: "50%",
+        background: "#0D0D0D",
+        border: `1.5px solid ${m.rank <= 3 ? rc : isYou ? T.pink : T.border}`,
+        boxShadow: m.rank <= 3 ? `0 0 6px ${rc}55` : "none",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontFamily: "Space Mono, monospace",
+        fontWeight: 700,
+        fontSize: 11,
+        color: m.rank <= 3 ? rc : isYou ? T.pink : T.textDim,
+        flexShrink: 0,
+      }}
+    >
+      {m.username.slice(0, 2).toUpperCase()}
+    </div>
+  );
+}
+
 export default function FullLeaderboardPage() {
   const supabase = createClient();
   const router   = useRouter();
 
-  const [achievements, setAchievements] = useState<PodiumAchievement[]>([]);
-  const [rollers, setRollers]           = useState<RollerRow[]>([]);
-  const [loading, setLoading]           = useState(true);
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
+  const myUserId = useCurrentUserId();
+  const festive = useHolidayTheme();
 
-  useEffect(() => {
-    async function load() {
-      const { data: { user } } = await supabase.auth.getUser();
-      const { data } = await supabase.rpc("get_full_leaderboard");
-      if (data) {
-        const raw = data as {
-          achievements: PodiumAchievement[];
-          rollers: (PodiumRoller & { user_id: string })[];
-        };
-        setAchievements(raw.achievements);
-        setRollers(
-          raw.rollers.map((r, i) => ({
-            ...r,
-            rank: i + 1,
-            you: r.user_id === user?.id,
-          }))
-        );
-      }
-      setLoading(false);
-    }
-    load();
-  }, [supabase]);
+  // Was a useEffect that waited on a network auth.getUser() before even
+  // starting the RPC. The user id now comes from the server layout, and the
+  // result is cached so reopening the leaderboard is instant.
+  const { data, isLoading: loading } = useQuery({
+    queryKey: fullLeaderboardQueryKey,
+    queryFn: () => fetchFullLeaderboard(supabase),
+  });
+  const achievements: PodiumAchievement[] = data?.achievements ?? [];
+  const rollers: RollerRow[] = (data?.rollers ?? []).map((r, i) => ({
+    ...r,
+    rank: i + 1,
+    you: r.user_id === myUserId,
+  }));
 
   return (
     <div className="min-h-screen bg-background">
@@ -310,26 +323,10 @@ export default function FullLeaderboardPage() {
 
       <div style={{ padding: "0 18px 84px" }}>
         {loading ? (
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              paddingTop: 80,
-            }}
-          >
-            <p
-              style={{
-                fontFamily: "Space Mono, monospace",
-                fontSize: 11,
-                color: T.textMute,
-                letterSpacing: "0.14em",
-              }}
-            >
-              LOADING...
-            </p>
-          </div>
+          <DiceLoader className="pt-16" />
         ) : (
           <div
+            className={festive ? "sweater-frame" : undefined}
             style={{
               background: T.surface,
               border: `1px solid rgba(255, 214, 0, 0.25)`,
@@ -367,6 +364,7 @@ export default function FullLeaderboardPage() {
                   key={m.user_id}
                   m={m}
                   achievements={achievements}
+                  festive={festive}
                   onTap={() => setSelectedUser(m.username)}
                 />
               ))}

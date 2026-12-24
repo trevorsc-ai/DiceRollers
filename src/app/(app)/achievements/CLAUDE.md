@@ -125,7 +125,7 @@ Put under the `// ── HOLIDAYS ──` section. Use `month`/`day`/`dow` from 
 
 ### Patterns you should NOT use
 - **Repeatable with side table** (Punch Card) or **with progress_detail array** (Twinsies) require custom write paths. If your achievement truly needs to fire more than once, talk to the user before building — these are the only two and they each have unique storage.
-- Standalone Supabase queries inside `evaluateAchievements`. The few that remain (Shot Roulette, Double Trouble, Around the World, Punch Card) are guarded by `!completed.has(...)` because they're expensive — don't add more.
+- Standalone Supabase queries inside `evaluateAchievements`. Shot Roulette, Double Trouble, Around the World, and Punch Card are derived from the single rolls fetch at the top. Don't add another query for them.
 
 ---
 

@@ -1,6 +1,6 @@
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUserId } from "@/lib/supabase/server";
 import { createQueryClient } from "@/lib/queryClient";
 import { personalStatsQueryKey, fetchPersonalStats } from "@/lib/queries/stats";
 import StatsView from "./StatsView";
@@ -13,18 +13,18 @@ import StatsView from "./StatsView";
  */
 export default async function StatsPage() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const userId = await getUserId();
+  if (!userId) redirect("/login");
 
   const queryClient = createQueryClient();
   await queryClient.prefetchQuery({
-    queryKey: personalStatsQueryKey(user.id),
-    queryFn: () => fetchPersonalStats(supabase, user.id),
+    queryKey: personalStatsQueryKey(userId),
+    queryFn: () => fetchPersonalStats(supabase, userId),
   });
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <StatsView userId={user.id} />
+      <StatsView userId={userId} />
     </HydrationBoundary>
   );
 }

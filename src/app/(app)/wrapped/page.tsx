@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUserId } from "@/lib/supabase/server";
 import { createQueryClient } from "@/lib/queryClient";
 import {
   fetchAppFlag,
@@ -22,15 +22,13 @@ import WrappedView from "./WrappedView";
  */
 export default async function WrappedPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const userId = await getUserId();
+  if (!userId) redirect("/login");
 
   const [live, { data: profile }] = await Promise.all([
     // fetchAppFlag logs its own error; a failed read keeps Wrapped hidden.
     fetchAppFlag(supabase, "wrapped_live").catch(() => false),
-    supabase.from("profiles").select("is_admin").eq("id", user.id).single(),
+    supabase.from("profiles").select("is_admin").eq("id", userId).single(),
   ]);
   const isAdmin = profile?.is_admin === true;
   const year = wrappedYear();
@@ -40,22 +38,22 @@ export default async function WrappedPage() {
   const queryClient = createQueryClient();
   await Promise.all([
     queryClient.prefetchQuery({
-      queryKey: wrappedQueryKey(user.id, year),
-      queryFn: () => fetchWrapped(supabase, user.id, year),
+      queryKey: wrappedQueryKey(userId, year),
+      queryFn: () => fetchWrapped(supabase, userId, year),
     }),
     queryClient.prefetchQuery({
       queryKey: wrappedGlobalQueryKey(year),
       queryFn: () => fetchWrappedGlobal(supabase, year),
     }),
     queryClient.prefetchQuery({
-      queryKey: wrappedPourQueryKey(user.id, year),
-      queryFn: () => fetchWrappedPour(supabase, user.id, year),
+      queryKey: wrappedPourQueryKey(userId, year),
+      queryFn: () => fetchWrappedPour(supabase, userId, year),
     }),
   ]);
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <WrappedView userId={user.id} year={year} isPreview={!live} />
+      <WrappedView userId={userId} year={year} isPreview={!live} />
     </HydrationBoundary>
   );
 }

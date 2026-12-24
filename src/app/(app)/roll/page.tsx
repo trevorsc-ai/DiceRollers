@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import DiePicker from "@/components/DiePicker";
@@ -15,6 +16,8 @@ import { Check, Settings } from "lucide-react";
 import type { AchievementInfo } from "@/lib/achievements";
 import { activeMenuQueryKey, fetchActiveMenu, isHalloweenMenu } from "@/lib/queries/menu";
 import { isMalort as isMalortDrink } from "@/lib/drinks";
+import { useHolidayTheme } from "@/hooks/useHolidayTheme";
+import { DreidelMark } from "@/components/holiday/HolidayMarks";
 
 interface DrinkDisplay {
   name: string;
@@ -53,6 +56,15 @@ export default function RollPage() {
     queryFn: () => fetchActiveMenu(supabase),
   });
   const isHalloween = isHalloweenMenu(menu);
+  const holidayOn = useHolidayTheme();
+  // Halloween keeps the Roll page. The sweater theme waits it out.
+  const sweater = holidayOn && !isHalloween;
+
+  useEffect(() => {
+    if (!holidayOn || !isHalloween) return;
+    document.documentElement.classList.add("holiday-paused");
+    return () => document.documentElement.classList.remove("holiday-paused");
+  }, [holidayOn, isHalloween]);
 
   const saveRoll = useMutation({
     mutationFn: async (input: SaveRollInput): Promise<SaveRollResponse> => {
@@ -161,8 +173,8 @@ export default function RollPage() {
   return (
     <div className="min-h-screen bg-background">
       <HalloweenOverlay active={isHalloween} />
-      {isDoubles && <DoublesConfetti active />}
-      {isMalort && !isDoubles && <MalortCelebration active />}
+      {isDoubles && <DoublesConfetti active festive={sweater} />}
+      {isMalort && !isDoubles && <MalortCelebration active festive={sweater} />}
       {newAchievements.length > 0 && (
         <AchievementModal achievements={newAchievements} onClose={() => setNewAchievements([])} />
       )}
@@ -173,6 +185,10 @@ export default function RollPage() {
         <div className="text-center">
           {isHalloween ? (
             <h1 className="spooky-title font-display text-[30px] tracking-[0.18em] leading-none">SPOOKY ROLL</h1>
+          ) : sweater ? (
+            <h1 className="sweater-title font-display text-[20px] tracking-[0.04em] leading-none whitespace-nowrap">
+              UGLY SWEATER ROLL
+            </h1>
           ) : (
             <h1 className="neon-title font-display text-[38px] tracking-[0.32em] leading-none">ROLL</h1>
           )}
@@ -194,6 +210,11 @@ export default function RollPage() {
           >
             <p className="font-display text-sm tracking-[0.2em] neon-text-orange">🎃 HALLOWEEN MENU 🎃</p>
             <p className="text-text-secondary text-[11px] mt-0.5">Spooky shots tonight · No Daily Double</p>
+            {holidayOn && (
+              <p className="text-[11px] mt-1 text-[#E7D5C6]">
+                Ugly Sweater Party is on too. Halloween keeps this page.
+              </p>
+            )}
           </div>
         )}
 
@@ -206,21 +227,32 @@ export default function RollPage() {
 
         {/* Dice pickers */}
         <div className="grid grid-cols-2 gap-3">
-          <DiePicker color="red" value={redDie} onChange={setRedDie} variant={isHalloween ? "spooky" : "default"} />
-          <DiePicker color="white" value={whiteDie} onChange={setWhiteDie} variant={isHalloween ? "spooky" : "default"} />
+          <DiePicker color="red" value={redDie} onChange={setRedDie} variant={isHalloween ? "spooky" : sweater ? "sweater" : "default"} />
+          <DiePicker color="white" value={whiteDie} onChange={setWhiteDie} variant={isHalloween ? "spooky" : sweater ? "sweater" : "default"} />
         </div>
 
         {/* Combo card */}
         {(displayRedDrink || displayWhiteDrink) && (
           <div
-            className="bg-surface border rounded-[20px] p-[14px_16px]"
-            style={{
-              borderColor: isDoubles ? "rgba(255,214,0,0.33)" : isHalloween ? "rgba(168,85,247,0.4)" : "#252525",
-              animation: "flip-in 0.3s ease-out",
-            }}
+            className={sweater ? "sweater-combo p-[14px_16px]" : "bg-surface border rounded-[20px] p-[14px_16px]"}
+            style={
+              sweater
+                ? { animation: "flip-in 0.3s ease-out" }
+                : {
+                    borderColor: isDoubles ? "rgba(255,214,0,0.33)" : isHalloween ? "rgba(168,85,247,0.4)" : "#252525",
+                    animation: "flip-in 0.3s ease-out",
+                  }
+            }
           >
-            <p className="font-display text-[10px] tracking-[0.22em] text-center text-text-muted mb-3">
-              {isHalloween ? "🦇 TONIGHT'S SPOOKY COMBO 🦇" : "TONIGHT'S COMBO"}
+            {sweater && (
+              <span className="pointer-events-none absolute right-3 top-3 flex items-center gap-1" aria-hidden>
+                <span className="gelt-coin" />
+                <span className="gelt-coin gelt-coin-silver" />
+                <DreidelMark size={20} />
+              </span>
+            )}
+            <p className={`font-display text-[10px] tracking-[0.22em] text-center mb-3 ${sweater ? "text-[#E7D5C6]" : "text-text-muted"}`}>
+              {isHalloween ? "🦇 TONIGHT'S SPOOKY COMBO 🦇" : sweater ? "UGLY SWEATER COMBO" : "TONIGHT'S COMBO"}
             </p>
             <div className="flex items-center justify-around">
               {displayRedDrink && (
@@ -249,8 +281,8 @@ export default function RollPage() {
             {/* Daily Double prompt */}
             {isDoubles && !saved && (
               <div className="mt-4 pt-4 border-t border-surface-2">
-                <p className="font-display text-base tracking-[0.20em] text-center mb-3 neon-text-gold">
-                  🎲 DOUBLES! 🎲
+                <p className={`font-display text-center mb-3 ${sweater ? "text-[15px] tracking-[0.1em] text-[#FFD600]" : "text-base tracking-[0.20em] neon-text-gold"}`} style={sweater ? { textShadow: "0 0 10px rgba(255,214,0,0.55)" } : undefined}>
+                  {sweater ? "DOUBLES! HO HO HO!" : "🎲 DOUBLES! 🎲"}
                 </p>
                 {isHalloween ? (
                   <p className="text-text-secondary text-xs text-center">
@@ -300,9 +332,18 @@ export default function RollPage() {
             {/* Malort callout */}
             {isMalort && !isDoubles && (
               <div className="mt-4 pt-4 border-t border-surface-2 text-center">
-                <p className="font-display text-sm tracking-[0.18em] neon-text-green">
-                  😬 MALORT INCOMING 😬
-                </p>
+                {sweater ? (
+                  <>
+                    <p className="font-display text-[13px] tracking-[0.12em] text-[#7BE0A8]" style={{ textShadow: "0 0 10px rgba(78,209,138,0.55)" }}>
+                      LUMP OF COAL INCOMING
+                    </p>
+                    <p className="text-[11px] text-[#E7D5C6] mt-1">Malört. Santa saw what you rolled.</p>
+                  </>
+                ) : (
+                  <p className="font-display text-sm tracking-[0.18em] neon-text-green">
+                    😬 MALORT INCOMING 😬
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -315,21 +356,35 @@ export default function RollPage() {
               onClick={handleSave}
               disabled={!canSave}
               style={
-                isHalloween
-                  ? canSave
-                    ? { background: "#FF7A00", borderColor: "#FF7A00", boxShadow: "0 0 24px rgba(255,122,0,0.45), 0 0 40px rgba(168,85,247,0.25)" }
-                    : { background: "#1A0D00", borderColor: "#2A1500", color: "#FF7A0035" }
-                  : canSave
-                    ? { boxShadow: "0 0 24px rgba(255,45,85,0.45)" }
-                    : { background: "#1A0008", borderColor: "#2A0018" }
+                sweater
+                  ? undefined
+                  : isHalloween
+                    ? canSave
+                      ? { background: "#FF7A00", borderColor: "#FF7A00", boxShadow: "0 0 24px rgba(255,122,0,0.45), 0 0 40px rgba(168,85,247,0.25)" }
+                      : { background: "#1A0D00", borderColor: "#2A1500", color: "#FF7A0035" }
+                    : canSave
+                      ? { boxShadow: "0 0 24px rgba(255,45,85,0.45)" }
+                      : { background: "#1A0008", borderColor: "#2A0018" }
               }
-              className={`w-full py-[18px] rounded-[18px] font-display text-[22px] tracking-[0.28em] border transition-all ${
-                canSave
-                  ? "bg-neon-pink border-neon-pink text-white hover:opacity-90 active:scale-95"
-                  : "text-[#FF2D5535] cursor-default"
-              }`}
+              className={
+                sweater
+                  ? `sweater-save w-full rounded-[18px] font-display ${canSave ? "" : "is-disabled"}`
+                  : `w-full py-[18px] rounded-[18px] font-display text-[22px] tracking-[0.28em] border transition-all ${
+                      canSave
+                        ? "bg-neon-pink border-neon-pink text-white hover:opacity-90 active:scale-95"
+                        : "text-[#FF2D5535] cursor-default"
+                    }`
+              }
             >
-              {saving ? "SAVING..." : isHalloween ? "🎃 SAVE ROLL" : "SAVE ROLL"}
+              {sweater ? (
+                <span className="sweater-save-label">{saving ? "SAVING..." : "🎁 SAVE ROLL"}</span>
+              ) : saving ? (
+                "SAVING..."
+              ) : isHalloween ? (
+                "🎃 SAVE ROLL"
+              ) : (
+                "SAVE ROLL"
+              )}
             </button>
             {saveRoll.error && (
               <p className="text-neon-pink text-xs text-center">{saveRoll.error.message}</p>
@@ -350,10 +405,21 @@ export default function RollPage() {
           </div>
         )}
 
-        {/* Always the last thing on the page once an admin releases Wrapped */}
+        {/* Wrapped stays in this slot. Holiday art sits under it. */}
         <div className="empty:hidden mt-1">
           <WrappedBanner />
         </div>
+        {sweater && (
+          <div className="holiday-santa" aria-hidden="true">
+            <Image
+              src="/images/holiday-drunk-santa.webp"
+              alt=""
+              width={960}
+              height={540}
+              draggable={false}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

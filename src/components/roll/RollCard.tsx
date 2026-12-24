@@ -6,6 +6,7 @@ import { DrinkBadge } from "./DrinkBadge";
 import { DoublesBadge } from "./DoublesBadge";
 import { TwinsiesBadge, AchievementPills } from "./GoldPill";
 import type { DailyDoubleLogos } from "@/hooks/useDailyDoubleLogos";
+import { useHolidayTheme } from "@/hooks/useHolidayTheme";
 
 /**
  * The roll body shared by feed and history. Cards differ only in their
@@ -39,13 +40,14 @@ export interface RollCardProps {
 }
 
 export function RollCard({ roll, dailyDoubleLogo, header, footer, rounded = "lg" }: RollCardProps) {
+  const festive = useHolidayTheme();
   const redLogo = roll.is_daily_double ? dailyDoubleLogo.beer : roll.red_drink_logo;
   const whiteLogo = roll.is_daily_double ? dailyDoubleLogo.shot : roll.white_drink_logo;
   const roundedCls = rounded === "lg" ? "rounded-2xl" : "rounded-[14px]";
 
   return (
     <div
-      className={`bg-surface ${roundedCls} p-[12px_14px] border`}
+      className={`bg-surface ${roundedCls} p-[12px_14px] border${festive ? " sweater-frame" : ""}`}
       style={{
         borderColor: roll.is_doubles ? "rgba(255,214,0,0.55)" : "#252525",
         boxShadow: roll.is_doubles

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { DiceLoader } from "@/components/loading/DiceLoader";
+import { useHolidayTheme } from "@/hooks/useHolidayTheme";
 
 interface UserProfile {
   username: string;
@@ -46,6 +48,7 @@ function StatTile({
 }
 
 export default function UserProfileModal({ username, onClose }: UserProfileModalProps) {
+  const festive = useHolidayTheme();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -67,7 +70,7 @@ export default function UserProfileModal({ username, onClose }: UserProfileModal
       onClick={onClose}
     >
       <div
-        className="bg-surface border border-surface-2 rounded-3xl p-6 w-full max-w-sm animate-scale-in shadow-2xl flex flex-col max-h-[88vh]"
+        className={`bg-surface border border-surface-2 rounded-3xl p-6 w-full max-w-sm animate-scale-in shadow-2xl flex flex-col max-h-[88vh]${festive ? " sweater-frame" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -85,9 +88,7 @@ export default function UserProfileModal({ username, onClose }: UserProfileModal
         </div>
 
         {loading ? (
-          <div className="py-10 text-center text-text-secondary text-sm tracking-widest">
-            LOADING...
-          </div>
+          <DiceLoader className="py-8" />
         ) : !profile ? (
           <div className="py-10 text-center text-text-secondary text-sm">
             No data available.

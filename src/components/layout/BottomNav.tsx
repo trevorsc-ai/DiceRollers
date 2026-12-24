@@ -17,7 +17,7 @@ const tabs = [
 
 const lastSeenFeedKey = (userId: string) => `last_seen_feed_at:${userId}`;
 
-export default function BottomNav() {
+export default function BottomNav({ userId }: { userId: string }) {
   const pathname = usePathname();
   const supabase = createClient();
 
@@ -49,14 +49,12 @@ export default function BottomNav() {
     }
   }, [pathname]);
 
-  // Likes bubble. Mirrors the achievements pattern but the populator is a
-  // lightweight count query (no server-side push for likes-received).
-  const [myUserId, setMyUserId] = useState<string | null>(null);
+  // Likes bubble. The count joins roll_likes to rolls and was the slowest
+  // table read during the Nov 30 spike (avg ~1s, max past the 8s statement
+  // timeout), and this nav is mounted on every page. Poll on an interval
+  // instead of refetching on every app-switch.
+  const myUserId = userId;
   const [lastSeenFeedAt, setLastSeenFeedAt] = useState<string | null>(null);
-
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setMyUserId(data.user?.id ?? null));
-  }, [supabase]);
 
   // On first run for this user, anchor "since" to now so we don't surface
   // every historical like as new.
@@ -81,8 +79,9 @@ export default function BottomNav() {
       : ["unseenLikes", "disabled"],
     queryFn: () => fetchUnseenLikesCount(supabase, myUserId!, lastSeenFeedAt!),
     enabled: !!myUserId && !!lastSeenFeedAt,
-    staleTime: 30_000,
-    refetchOnWindowFocus: true,
+    staleTime: 120_000,
+    refetchInterval: 120_000,
+    refetchOnWindowFocus: false,
   });
 
   const hasNewLikes = unseenLikes > 0;
@@ -101,7 +100,7 @@ export default function BottomNav() {
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-surface-2"
+      className="app-bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-surface-2"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <div className="flex items-stretch h-16 max-w-lg mx-auto">
@@ -116,7 +115,7 @@ export default function BottomNav() {
               key={href}
               href={href}
               className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                active ? "text-neon-pink" : "text-text-secondary hover:text-text-primary"
+                active ? "nav-tab-active text-neon-pink" : "text-text-secondary hover:text-text-primary"
               }`}
             >
               <div className="relative">
@@ -129,7 +128,7 @@ export default function BottomNav() {
                 {label}
               </span>
               {active && (
-                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-0.5 bg-neon-pink rounded-full" />
+                <span className="nav-tab-bar absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-0.5 bg-neon-pink rounded-full" />
               )}
             </Link>
           );

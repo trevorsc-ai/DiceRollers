@@ -6,12 +6,15 @@ import { createClient } from "@/lib/supabase/client";
 import { ChevronDown } from "lucide-react";
 import { formatPartners, type TwinsiesEvent } from "@/lib/twinsies";
 import { formatShortDate } from "@/lib/format";
+import { AroundTheWorldGrid, DoublesGrid, PunchCardGrid } from "@/components/achievements/ProgressGrids";
 import {
   achievementsPageQueryKey,
   fetchAchievementsPage,
   type AchievementWithProgress,
   type PunchCardInstance,
 } from "@/lib/queries/achievements";
+import { DiceLoader } from "@/components/loading/DiceLoader";
+import { useHolidayTheme } from "@/hooks/useHolidayTheme";
 
 const CATEGORY_ORDER = [
   "youre_a_regular",
@@ -38,7 +41,9 @@ export default function AchievementsView({ userId }: { userId: string }) {
     }
   }, []);
 
-  const { data, isLoading } = useQuery({
+  const festive = useHolidayTheme();
+
+  const { data, isLoading, refetch } = useQuery({
     queryKey: achievementsPageQueryKey(userId),
     // Catalog + progress change rarely during a session — extend stale window.
     staleTime: 2 * 60_000,
@@ -81,10 +86,25 @@ export default function AchievementsView({ userId }: { userId: string }) {
       .sort((a, b) => a.sort_order - b.sort_order),
   })).filter((g) => g.items.length > 0);
 
-  if (isLoading || !data) {
+  if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <p className="text-text-secondary">Loading...</p>
+        <DiceLoader size="page" />
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center text-text-secondary">
+        <p>Couldn&apos;t load achievements.</p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="mt-3 font-display text-[11px] tracking-[0.16em] text-neon-pink"
+        >
+          TRY AGAIN
+        </button>
       </div>
     );
   }
@@ -105,7 +125,7 @@ export default function AchievementsView({ userId }: { userId: string }) {
 
       <div className="px-[18px] pb-[84px] flex flex-col gap-4">
         {/* Overall progress card */}
-        <div className="bg-surface border border-surface-2 rounded-[18px] p-[12px_14px]">
+        <div className={`bg-surface border border-surface-2 rounded-[18px] p-[12px_14px]${festive ? " sweater-frame" : ""}`}>
           <div className="flex items-center justify-between mb-2">
             <span className="font-display text-[10px] tracking-[0.18em] text-text-secondary">OVERALL</span>
             <span
@@ -176,6 +196,7 @@ export default function AchievementsView({ userId }: { userId: string }) {
                       achievement={a}
                       earned={isEarned(a)}
                       rarityCount={rarityByAchievement[a.id]}
+                      festive={festive}
                     />
                   ))}
                 </div>
@@ -192,14 +213,16 @@ function AchievementCard({
   achievement: a,
   earned,
   rarityCount,
+  festive,
 }: {
   achievement: AchievementWithProgress;
   earned: boolean;
   rarityCount?: number;
+  festive: boolean;
 }) {
   return (
     <div
-      className="bg-surface rounded-2xl p-3 border transition-colors"
+      className={`bg-surface rounded-2xl p-3 border transition-colors${festive ? " sweater-frame" : ""}`}
       style={{
         borderColor: earned ? "rgba(255,214,0,0.4)" : "#252525",
         boxShadow: earned ? "0 0 16px rgba(255,214,0,0.08)" : "none",
@@ -360,58 +383,6 @@ function TwinsiesLog({ events, count }: { events: TwinsiesEvent[]; count: number
   );
 }
 
-function DoublesGrid({ numbers }: { numbers: number[] }) {
-  const hit = new Set(numbers);
-  return (
-    <div className="mt-2 flex items-center gap-1">
-      {Array.from({ length: 8 }, (_, i) => i + 1).map((n) => (
-        <div
-          key={n}
-          className="w-[22px] h-[22px] rounded text-[10px] flex items-center justify-center font-display"
-          style={
-            hit.has(n)
-              ? { background: "#FF2D55", color: "#0D0D0D", boxShadow: "0 0 6px rgba(255,45,85,0.5)" }
-              : { background: "#0D0D0D", border: "1px solid #252525", color: "#555" }
-          }
-        >
-          {n}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function AroundTheWorldGrid({ combos }: { combos: string[] }) {
-  const hit = new Set(combos);
-  return (
-    <div className="mt-2 overflow-x-auto">
-      <div className="inline-block">
-        <div className="flex gap-0.5 mb-0.5 pl-5">
-          {Array.from({ length: 8 }, (_, i) => i + 1).map((w) => (
-            <div key={w} className="w-4 h-4 text-[8px] text-text-secondary flex items-center justify-center">{w}</div>
-          ))}
-        </div>
-        {Array.from({ length: 8 }, (_, ri) => ri + 1).map((r) => (
-          <div key={r} className="flex gap-0.5 mb-0.5">
-            <div className="w-4 h-4 text-[8px] text-neon-pink flex items-center justify-center shrink-0">{r}</div>
-            {Array.from({ length: 8 }, (_, wi) => wi + 1).map((w) => (
-              <div
-                key={w}
-                className="w-4 h-4 rounded-sm"
-                style={hit.has(`${r}-${w}`) ? { background: "#FFD600" } : { background: "#252525" }}
-              />
-            ))}
-          </div>
-        ))}
-        <div className="flex gap-1 mt-1">
-          <span className="text-[8px] text-neon-pink w-5 shrink-0">Red</span>
-          <span className="text-[8px] text-text-secondary">{hit.size}/64 combos hit</span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function PunchCardLog({ history, liveRolls }: { history: PunchCardInstance[]; liveRolls: number }) {
   const withRolls = history.filter((p) => p.rolls !== null);
   const best = withRolls.length > 0 ? Math.min(...withRolls.map((p) => p.rolls as number)) : null;
@@ -560,47 +531,6 @@ function PunchCardLog({ history, liveRolls }: { history: PunchCardInstance[]; li
             </div>
           );
         })}
-      </div>
-    </div>
-  );
-}
-
-function PunchCardGrid({ detail }: { detail: { red?: number[]; white?: number[] } }) {
-  const red = detail.red ?? [];
-  const white = detail.white ?? [];
-  return (
-    <div className="mt-2 space-y-1.5">
-      <div className="flex items-center gap-1">
-        <span className="text-neon-pink text-[10px] w-8 font-display">Red</span>
-        {Array.from({ length: 8 }, (_, i) => i + 1).map((n) => (
-          <div
-            key={n}
-            className="w-5 h-5 rounded text-[10px] flex items-center justify-center font-display"
-            style={
-              red.includes(n)
-                ? { background: "#FF2D55", color: "#0D0D0D", boxShadow: "0 0 5px rgba(255,45,85,0.5)" }
-                : { background: "#0D0D0D", border: "1px solid #252525", color: "#555" }
-            }
-          >
-            {n}
-          </div>
-        ))}
-      </div>
-      <div className="flex items-center gap-1">
-        <span className="text-text-secondary text-[10px] w-8 font-display">White</span>
-        {Array.from({ length: 8 }, (_, i) => i + 1).map((n) => (
-          <div
-            key={n}
-            className="w-5 h-5 rounded text-[10px] flex items-center justify-center font-display"
-            style={
-              white.includes(n)
-                ? { background: "#F5F5F5", color: "#0D0D0D" }
-                : { background: "#0D0D0D", border: "1px solid #252525", color: "#555" }
-            }
-          >
-            {n}
-          </div>
-        ))}
       </div>
     </div>
   );

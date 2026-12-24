@@ -60,16 +60,49 @@ export const achievementsPageQueryKey = (userId: string) =>
  * Returns a plain object (no Maps) so the result can be safely dehydrated
  * for server-to-client hydration.
  */
+// Set once this runtime learns migration 081 is missing, so it stops paying an
+// extra round trip per load before falling back.
+let achievementsPageRpcMissing = false;
+
 export async function fetchAchievementsPage(
   supabase: SupabaseClient,
   userId: string
 ): Promise<AchievementsPageData> {
-  const [
-    { data: allAchievements },
-    { data: userProgress },
-    { data: rarityData },
-    { data: punchHistory },
-  ] = await Promise.all([
+  if (achievementsPageRpcMissing) return fetchAchievementsPageSeparately(supabase, userId);
+  // One round trip (migration 081). Each of the four reads below costs ~1-5 ms
+  // in Postgres but 0.5-3 s at the API gateway when they arrive together, so
+  // the single RPC is the fast path.
+  const { data: bundle, error: bundleError } = await supabase.rpc("get_achievements_page", {
+    p_user: userId,
+  });
+  if (!bundleError && bundle) {
+    const b = bundle as {
+      achievements: AchievementRow[];
+      progress: UserAchievementRow[];
+      rarity: { achievement_id: string; unlock_count: number | string }[];
+      punch: { completion_number: number; rolls_to_complete: number | null }[];
+    };
+    return buildAchievementsPage(b.achievements, b.progress, b.rarity, b.punch);
+  }
+  // PGRST202 = function not in the schema cache yet (migration 081 not
+  // applied). Anything else is a real failure worth logging, but the page can
+  // still load from the separate reads.
+  if (bundleError?.code === "PGRST202") {
+    achievementsPageRpcMissing = true;
+  } else if (bundleError) {
+    console.error("[fetchAchievementsPage] get_achievements_page failed, using separate reads", {
+      userId,
+      error: bundleError,
+    });
+  }
+  return fetchAchievementsPageSeparately(supabase, userId);
+}
+
+async function fetchAchievementsPageSeparately(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<AchievementsPageData> {
+  const [achievementsRes, progressRes, rarityRes, punchRes] = await Promise.all([
     supabase.from("achievements").select("*").order("sort_order"),
     supabase
       .from("user_achievements")
@@ -83,6 +116,31 @@ export async function fetchAchievementsPage(
       .order("completion_number", { ascending: false }),
   ]);
 
+  if (achievementsRes.error || progressRes.error || rarityRes.error || punchRes.error) {
+    console.error("[fetchAchievementsPage] failed to load achievements", {
+      userId,
+      achievements: achievementsRes.error,
+      progress: progressRes.error,
+      rarity: rarityRes.error,
+      punch: punchRes.error,
+    });
+    throw achievementsRes.error ?? progressRes.error ?? rarityRes.error ?? punchRes.error;
+  }
+
+  return buildAchievementsPage(
+    achievementsRes.data as AchievementRow[] | null,
+    progressRes.data as UserAchievementRow[] | null,
+    rarityRes.data as { achievement_id: string; unlock_count: number | string }[] | null,
+    punchRes.data as { completion_number: number; rolls_to_complete: number | null }[] | null
+  );
+}
+
+function buildAchievementsPage(
+  allAchievements: AchievementRow[] | null,
+  userProgress: UserAchievementRow[] | null,
+  rarityData: { achievement_id: string; unlock_count: number | string }[] | null,
+  punchHistory: { completion_number: number; rolls_to_complete: number | null }[] | null
+): AchievementsPageData {
   if (!allAchievements) return { achievements: [], rarityByAchievement: {} };
 
   const progressMap = new Map<string, UserAchievementRow>(
@@ -115,4 +173,142 @@ export async function fetchAchievementsPage(
   });
 
   return { achievements, rarityByAchievement };
+}
+
+// ---------------------------------------------------------------------------
+// Achievement Tracker (feed "Tracker" tab)
+// ---------------------------------------------------------------------------
+
+export interface TrackerAroundTheWorldRow {
+  user_id: string;
+  username: string;
+  progress: number;
+  completed_at: string | null;
+  combos: string[];
+}
+
+export interface TrackerNearRow {
+  user_id: string;
+  username: string;
+  progress: number;
+  rolls_away: number;
+  numbers?: number[];
+  red?: number[];
+  white?: number[];
+}
+
+export interface TrackerNearSection {
+  rows: TrackerNearRow[];
+  /** True when nobody is within 2 rolls, so the closest few are shown instead. */
+  isFallback: boolean;
+}
+
+export interface TrackerTwinsiesRow {
+  user_id: string;
+  username: string;
+  progress: number;
+}
+
+export interface AchievementTrackerData {
+  aroundTheWorld: TrackerAroundTheWorldRow[];
+  doubleTrouble: TrackerNearSection;
+  malortAdventCalendar: TrackerNearSection;
+  punchCard: TrackerNearSection;
+  twinsies: TrackerTwinsiesRow[];
+}
+
+export const achievementTrackerQueryKey = ["achievementTracker"] as const;
+
+interface RawTrackerNearRow {
+  user_id: string;
+  username: string;
+  progress: number | string;
+  rolls_away: number | string;
+  numbers?: (number | string)[] | null;
+  red?: (number | string)[] | null;
+  white?: (number | string)[] | null;
+}
+
+interface RawTrackerPayload {
+  around_the_world?: (Omit<TrackerAroundTheWorldRow, "progress"> & {
+    progress: number | string;
+  })[];
+  double_trouble?: RawTrackerNearRow[];
+  malort_advent_calendar?: RawTrackerNearRow[];
+  the_punch_card?: RawTrackerNearRow[];
+  twinsies?: (Omit<TrackerTwinsiesRow, "progress"> & { progress: number | string })[];
+}
+
+const toNumbers = (arr: (number | string)[] | null | undefined): number[] =>
+  (arr ?? []).map(Number);
+
+/** Rows within 2 rolls of completing; if none, fall back to the closest 3. */
+function toNearSection(rows: TrackerNearRow[]): TrackerNearSection {
+  const within = rows.filter((r) => r.rolls_away <= 2);
+  return within.length
+    ? { rows: within, isFallback: false }
+    : { rows: rows.slice(0, 3), isFallback: true };
+}
+
+/**
+ * Punch Card: all rows 1 roll away, topped up with 2-away rows to 5 total; else closest 3.
+ */
+function toPunchCardSection(rows: TrackerNearRow[]): TrackerNearSection {
+  const one = rows.filter((r) => r.rolls_away === 1);
+  const picked =
+    one.length < 5
+      ? [...one, ...rows.filter((r) => r.rolls_away === 2).slice(0, 5 - one.length)]
+      : one;
+  return picked.length
+    ? { rows: picked, isFallback: false }
+    : { rows: rows.slice(0, 3), isFallback: true };
+}
+
+/**
+ * Loads the Achievement Tracker via the SECURITY DEFINER `get_achievement_tracker`
+ * RPC (RLS hides other users' in-progress rows). Returns a plain object so it
+ * can be dehydrated for server prefetch.
+ */
+export async function fetchAchievementTracker(
+  supabase: SupabaseClient
+): Promise<AchievementTrackerData> {
+  const { data, error } = await supabase.rpc("get_achievement_tracker");
+  if (error) {
+    console.error("[fetchAchievementTracker] failed to load tracker", error);
+    throw error;
+  }
+
+  const raw = (data ?? {}) as RawTrackerPayload;
+
+  const mapNear = (rows: RawTrackerNearRow[] | undefined): TrackerNearRow[] =>
+    (rows ?? []).map((r) => ({
+      user_id: r.user_id,
+      username: r.username,
+      progress: Number(r.progress),
+      rolls_away: Number(r.rolls_away),
+      ...(r.numbers ? { numbers: toNumbers(r.numbers) } : {}),
+      ...(r.red ? { red: toNumbers(r.red) } : {}),
+      ...(r.white ? { white: toNumbers(r.white) } : {}),
+    }));
+
+  return {
+    aroundTheWorld: (raw.around_the_world ?? []).map((r) => ({
+      user_id: r.user_id,
+      username: r.username,
+      progress: Number(r.progress),
+      completed_at: r.completed_at ?? null,
+      combos: r.combos ?? [],
+    })),
+    doubleTrouble: toNearSection(mapNear(raw.double_trouble)),
+    malortAdventCalendar: toNearSection(mapNear(raw.malort_advent_calendar)),
+    punchCard: toPunchCardSection(mapNear(raw.the_punch_card)),
+    // The RPC returns 10 twinsies rows (sorted by progress desc); the UI shows the top 5.
+    twinsies: (raw.twinsies ?? [])
+      .map((r) => ({
+        user_id: r.user_id,
+        username: r.username,
+        progress: Number(r.progress),
+      }))
+      .slice(0, 5),
+  };
 }

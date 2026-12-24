@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode } from "react";
+import { useHolidayTheme } from "@/hooks/useHolidayTheme";
 
 /**
  * Titled card used to wrap stat charts and admin metrics. The two original
@@ -17,6 +18,7 @@ export interface ChartCardProps {
 }
 
 export function ChartCard({ title, children, variant }: ChartCardProps) {
+  const festive = useHolidayTheme() && variant === "stats";
   if (variant === "admin") {
     return (
       <div className="bg-surface rounded-2xl p-4 border border-surface-2">
@@ -26,7 +28,7 @@ export function ChartCard({ title, children, variant }: ChartCardProps) {
     );
   }
   return (
-    <div className="bg-surface border border-surface-2 rounded-[18px] p-[14px_14px_12px]">
+    <div className={`bg-surface border border-surface-2 rounded-[18px] p-[14px_14px_12px]${festive ? " sweater-frame" : ""}`}>
       <p className="font-display text-[9px] tracking-[0.22em] text-text-secondary mb-2.5">{title}</p>
       {children}
     </div>

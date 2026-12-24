@@ -30,7 +30,10 @@ export default function TwinsiesReconciler() {
       try {
         if (sessionStorage.getItem(SESSION_FLAG)) return;
         const res = await fetch("/api/achievements/reconcile-twinsies", { method: "POST" });
-        if (!res.ok) return;
+        if (!res.ok) {
+          console.error("[TwinsiesReconciler] reconcile failed", res.status);
+          return;
+        }
         sessionStorage.setItem(SESSION_FLAG, "1");
         const data = (await res.json()) as { newEvents?: NewTwinEvent[] };
         const newEvents = data.newEvents ?? [];
@@ -53,8 +56,8 @@ export default function TwinsiesReconciler() {
             twinCount: e.count,
           }))
         );
-      } catch {
-        /* ignore */
+      } catch (err) {
+        console.error("[TwinsiesReconciler] reconcile threw", err);
       }
     }
 
