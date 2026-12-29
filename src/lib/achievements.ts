@@ -3,6 +3,10 @@ import { getNYHour } from "./dateUtils";
 import { twinEventKey, type TwinsiesEvent } from "./twinsies";
 import { ACHIEVEMENT_IDS, DOW_ACHIEVEMENTS, type AchievementId } from "./achievementIds";
 import { isMalort } from "./drinks";
+import {
+  JACKIE_LEE_BIRTHDAY_DATE,
+  WORLD_CUP_DATE_RANGES,
+} from "./hiddenAchievementGuide";
 
 const A = ACHIEVEMENT_IDS;
 
@@ -100,14 +104,6 @@ const SPECIAL_COMBOS: Array<{ id: AchievementId; redDrink: string; whiteDrink: s
   { id: A.FORGET_THE_ALAMO,     redDrink: "Modelo",       whiteDrink: "Espolon" },
   { id: A.BORDER_TOWN,          redDrink: "Modelo",       whiteDrink: "Jim Beam" },
 ];
-
-// FIFA World Cup date windows; add future editions when dates are announced.
-const WORLD_CUP_DATE_RANGES: Array<{ start: string; end: string }> = [
-  { start: "2026-06-11", end: "2026-07-19" },
-];
-
-// Jackie Lee's birthday party: one night only (adjusted roll date, so after-midnight rolls count).
-const JACKIE_LEE_BIRTHDAY_DATE = "2026-11-30";
 
 const PUNCH_CARD_EMOJI = "👊";
 const MS_PER_DAY = 86_400_000;

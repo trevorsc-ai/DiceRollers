@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
-import { Shield, List, TrendingUp, GraduationCap } from "lucide-react";
+import { Shield, List, TrendingUp, GraduationCap, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { appFlagQueryKey, fetchAppFlag } from "@/lib/queries/stats";
 import { activeMenuQueryKey, fetchActiveMenu, isHalloweenMenu } from "@/lib/queries/menu";
@@ -232,6 +232,16 @@ export default function AdminPage() {
           <div>
             <p className="text-text-primary font-medium">Manage Menu</p>
             <p className="text-text-secondary text-xs">Edit drink names and logos</p>
+          </div>
+        </Link>
+        <Link
+          href="/admin/hidden-achievements"
+          className="flex items-center gap-3 bg-surface rounded-2xl p-4 border border-surface-2 hover:border-neon-gold/40 transition-colors"
+        >
+          <EyeOff className="w-5 h-5 text-neon-gold" />
+          <div>
+            <p className="text-text-primary font-medium">Hidden Achievements</p>
+            <p className="text-text-secondary text-xs">Secret unlocks, rules, and how many players have earned each one</p>
           </div>
         </Link>
         <div
