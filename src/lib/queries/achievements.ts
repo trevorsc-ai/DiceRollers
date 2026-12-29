@@ -48,9 +48,18 @@ export interface AchievementsPageData {
   rarityByAchievement: Record<string, number>;
 }
 
+export interface HiddenAchievementsAdminData {
+  achievements: AchievementRow[];
+  rarityByAchievement: Record<string, number>;
+  totalUsers: number;
+}
+
 /** Query key for the achievements page — keep stable across client + server. */
 export const achievementsPageQueryKey = (userId: string) =>
   ["achievementsPage", userId] as const;
+
+/** Admin catalog of hidden achievements. Keep stable across client + server. */
+export const hiddenAchievementsAdminQueryKey = ["adminHiddenAchievements"] as const;
 
 /**
  * Loads the achievements catalog joined with the user's progress, rarity
@@ -173,6 +182,46 @@ function buildAchievementsPage(
   });
 
   return { achievements, rarityByAchievement };
+}
+
+/**
+ * Loads every achievement marked hidden, plus unlock counts.
+ * Used by the admin hidden achievements page. Catalog rows come from the
+ * `achievements` table so newly seeded hidden rows show up without a UI edit.
+ */
+export async function fetchHiddenAchievementsAdmin(
+  supabase: SupabaseClient
+): Promise<HiddenAchievementsAdminData> {
+  const [achievementsRes, rarityRes] = await Promise.all([
+    supabase.from("achievements").select("*").eq("hidden", true).order("sort_order"),
+    supabase.rpc("get_achievement_rarity"),
+  ]);
+
+  if (achievementsRes.error || rarityRes.error) {
+    console.error("[fetchHiddenAchievementsAdmin] failed to load hidden achievements", {
+      achievements: achievementsRes.error,
+      rarity: rarityRes.error,
+    });
+    throw achievementsRes.error ?? rarityRes.error;
+  }
+
+  const rarityByAchievement: Record<string, number> = {};
+  let totalUsers = 0;
+  for (const r of (rarityRes.data ?? []) as {
+    achievement_id: string;
+    unlock_count: number | string;
+    total_users?: number | string;
+  }[]) {
+    rarityByAchievement[r.achievement_id] = Number(r.unlock_count);
+    if (r.total_users !== undefined) totalUsers = Number(r.total_users);
+  }
+
+  const achievements = ((achievementsRes.data as AchievementRow[] | null) ?? []).slice().sort((a, b) => {
+    if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
+    return a.id.localeCompare(b.id);
+  });
+
+  return { achievements, rarityByAchievement, totalUsers };
 }
 
 // ---------------------------------------------------------------------------
